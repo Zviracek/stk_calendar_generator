@@ -25,24 +25,27 @@ pdfmetrics.registerFont(TTFont('IBM', os.path.join(fonts_dir, 'IBMPlexSansConden
 pdfmetrics.registerFont(TTFont('IBMBold', os.path.join(fonts_dir, 'IBMPlexSansCondensed-Bold.ttf')))
 
 
-# --- GUI wiring: instantiate proper class ---
+# --- Generator configs ---
+config_dir = os.path.join(os.path.dirname(__file__), 'config')
 def get_generator_for_mode(mode, competitions_file):
     if mode == 'csju':
-        gen = CsjuCalendarGenerator(config_file='./config_csju.yaml', data_file=competitions_file)
+        gen = CsjuCalendarGenerator(config_file=os.path.join(config_dir, 'config_csju.yaml'), data_file=competitions_file)
     elif mode == 'JCPL':
-        gen = JcplCalendarGenerator(config_file='./config_jcpl.yaml', data_file=competitions_file)
-    else:
-        gen = CalendarGenerator(config_file='./config.yaml', data_file=competitions_file)
+        gen = JcplCalendarGenerator(config_file=os.path.join(config_dir, 'config_jcpl.yaml'), data_file=competitions_file)
+    else: # also known as ksju
+        gen = CalendarGenerator(config_file=os.path.join(config_dir, 'config.yaml'), data_file=competitions_file)
     return gen
 
-# ...existing GUI code adjusted to call new classes...
+# --- Main GUI loop ---
+output_dir = os.path.join(os.path.dirname(__file__), 'output')
+competitions_dir = os.path.join(os.path.dirname(__file__), 'competititons')
 def run_gui():
     def select_competitions_file():
-        file_path = filedialog.askopenfilename(filetypes=[("YAML files", "*.yaml *.yml"), ("All files", "*.*")])
+        file_path = filedialog.askopenfilename(initialdir=competitions_dir, filetypes=[("YAML files", "*.yaml *.yml"), ("All files", "*.*")])
         if file_path:
             competitions_file_var.set(file_path)
     def select_output_file():
-        file_path = filedialog.asksaveasfilename(defaultextension=".pdf", filetypes=[("PDF files", "*.pdf"), ("All files", "*.*")])
+        file_path = filedialog.asksaveasfilename(initialdir=output_dir, defaultextension=".pdf", filetypes=[("PDF files", "*.pdf"), ("All files", "*.*")])
         return file_path
     root = tk.Tk()
     root.title("Judo Calendar Generator")
@@ -73,6 +76,7 @@ def run_gui():
         gen.generate_pdf(output, year, version=version, date_str=date_str)
     ttk.Button(frm, text="Generate PDF", command=on_generate).grid(column=0, row=5, columnspan=3, pady=10)
     root.mainloop()
+
 
 if __name__ == "__main__":
     run_gui()

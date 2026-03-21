@@ -8,7 +8,7 @@ class CsjuCalendarGenerator(CalendarGenerator):
         super().__init__(config_file=config_file, data_file=data_file)
         self.collumn_width = 50  # Adjusted column width for CSJU
 
-    def get_title():
+    def get_title(self):
         return "Kalendář soutěží ČSJU"
 
     def get_header(self, year):
