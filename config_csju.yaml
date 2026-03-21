@@ -1,0 +1,58 @@
+config:
+  month_dict:
+    1: 'LEDEN'
+    2: 'ÚNOR'
+    3: 'BŘEZEN'
+    4: 'DUBEN'
+    5: 'KVĚTEN'
+    6: 'ČERVEN'
+    7: 'ČERVENEC'
+    8: 'SRPEN'
+    9: 'ZÁŘÍ'
+    10: 'ŘÍJEN'
+    11: 'LISTOPAD'
+    12: 'PROSINEC'
+
+  cat_to_col_dict:
+    MU14: 15
+    WU14: 16
+    MU16: 15
+    WU16: 16
+    MU18-CSJU: 11
+    MU18-EJU: 12
+    WU18-CSJU: 13
+    WU18-EJU: 14
+    MU21-CSJU: 7
+    MU21-EJU: 8
+    WU21-CSJU: 9
+    WU21-EJU: 10
+    M-CSJU: 3
+    M-EJU: 4
+    W-CSJU: 5
+    W-EJU: 6
+    ost: 16
+
+  origin_dict:
+    SPOL: ['#00ffff', 'Společné turnaje CZE - POL - SVK']
+    EJU: ['#00b0f0', 'Nominační turnaje RDD + RDJ']
+    EJUCZ: ['#0070C0', 'EJU turnaje na území ČR']
+    KATB: ['#00b0f0', 'Hodnocené turnaje kategorie B']
+    KATC: ['#00b0f0', 'Hodnocené turnaje kategorie C']
+    MCR: ['#e46c0a', 'Republikové šampionáty']
+    CSJU: ['#92d050', 'České poháry']
+    DL: ['#c6d9f1', 'Ligové soutěže - DL, I. L, EXL']
+    #NEP: ['#AAAAAA', 'Zatím nepotvrzené souteže']
+
+  additional_styling:
+    # entries jsou ve formatu:
+    # - [tag, reportlab property, value] 
+    - ['Open', 'COLOR', '#FF0000']
+
+  notes:
+  # entries jsou ve formatu:
+  # - {text: "text poznámky", color: "#RRGGBB"} na pořadí klíčů uvnitř {} nezáleží
+  # a jsou sázeny od spoda nahoru
+   - {text: "MČR=Mistrovství ČR, PČR=Přebor ČR, ČP= Český pohár (bodovaný turnaj), TC= Tréninkový kemp, EXL, IL, DL=dlouhodobé soutěže družstev"} 
+   - {text: "MS=Mistrovství světa, ME=Mistrovství Evropy, GranSlam=nejvyšší bodová soutěž IJF, GP= Grand Prix (2.nejvyšší bodová soutěž IJF), EO=European Open (3.nejvyšší bodová soutěž EJU), EC=European Cup=turnaje EJU kategorie \"B\","} 
+   - {color: "#FF0000", text: "Turnaje označené červeně mají otevřenou účast"}
+
