@@ -206,5 +206,7 @@ marimo/_static/
 marimo/_lsp/
 __marimo__/
 
-competitions.yaml
+# Ignore all competition files except template
+competitions/*
+!competitions/template.yaml
 *.pdf
