@@ -34,6 +34,7 @@ config:
     JCPL: ['#ffc000', 'Klubové akce']
     TUR: ['#ffccff', 'Vybrané turnaje']
     CSJU: ['#92d050', 'Nominační soutěže']
+    KV: ['#92ff50', 'Akce - Krajský výběr']
     MCR: ['#e46c0a', 'ČSJU - Přebor, mistrovství ČR']
     DL: ['#c6d9f1', 'Ligové soutěže - Dorost a Muži']
     #NEP: ['#AAAAAA', 'Zatím nepotvrzené souteže KSJu PK']

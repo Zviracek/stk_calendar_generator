@@ -38,7 +38,7 @@ def get_generator_for_mode(mode, competitions_file):
 
 # --- Main GUI loop ---
 output_dir = os.path.join(os.path.dirname(__file__), 'output')
-competitions_dir = os.path.join(os.path.dirname(__file__), 'competititons')
+competitions_dir = os.path.join(os.path.dirname(__file__), 'competitions')
 def run_gui():
     def select_competitions_file():
         file_path = filedialog.askopenfilename(initialdir=competitions_dir, filetypes=[("YAML files", "*.yaml *.yml"), ("All files", "*.*")])
