@@ -17,7 +17,7 @@ curl http://127.0.0.1:8000/healthz     # {"status":"ok",...}
 ```
 In `.env` you must set: `POSTGRES_PASSWORD`, `SECRET_KEY` (`python3 -c "import secrets;print(secrets.token_hex(32))"`),
 `ADMIN_PASSWORD` (>= 10 characters), `BASE_URL` (the https address people will use). The app refuses to start with
-the example values. On first start it creates the schema, the three calendars and the admin user.
+the example values. On first start it creates the schema, the three calendars, the competition types and the admin user.
 
 Open the address, log in as `ADMIN_USERNAME`, press **Načíst přiložená data 2025 a 2026** (or **Importy -> Nový import**
 for your own YAML files). `ADMIN_PASSWORD` is only used while no user exists; change passwords later with
@@ -35,6 +35,15 @@ Caddy sets `X-Forwarded-*`; the app trusts them (`--proxy-headers`), so keep the
 Cookies are `Secure` automatically when `BASE_URL` starts with `https://`.
 
 ## Release notes
+**1.3.0**: settings (tab **Nastavení**, admins only): columns, legend colours, tags, footer notes and shown competition types of every calendar, own
+calendars (copied from an existing one, with their own import file and sample) and own competition types, all with a preview and undo.
+Competitions, planning, series and rollover are grouped and coloured by type; groups fold and the list filters by type.
+Series: clear matches are assigned on import, uncertain ones are asked about on the import check, **Série -> Zkontrolovat série** proposes joins, new
+series and merges; series can be merged and split. Sample YAML for each calendar on the import page. An import, including one that replaced a season,
+can be undone on **Změny**. Saved versions list what changed since the previous one (also on the shared page). Rollover: a following competition
+moves with the one it follows; "v roce ... ne" leaves a competition out for one season only.
+Database migration `0003` runs automatically on start and keeps all data; versions saved before 1.3.0 have nothing to compare with.
+New competitions no longer get a series by themselves: they stay without one until you assign them or carry them to the next season.
 **1.2.0** (Phase 3): in-calendar editor (switch "Upravovat v kalendáři" above the grid, admins only): click an empty cell to add, drag across
 cells for several categories, click a competition for the autosaving side panel, drag to another weekend to move (Alt = copy), drag between the
 ČSJU and IJF/EJU sub-columns, × and + on a chip, Ctrl/Shift-click for several + bulk actions, Ctrl+Z / Ctrl+Shift+Z.

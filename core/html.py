@@ -101,6 +101,8 @@ CSS = f"""
 .calwrap{{{_LIGHT}}}
 @media (prefers-color-scheme:dark){{:root:not([data-theme=light]) .calwrap{{{_DARK}}}}}
 :root[data-theme=dark] .calwrap{{{_DARK}}}
+:root .calwrap.force-light.force-light{{{_LIGHT}}}
+:root .calwrap.force-dark.force-dark{{{_DARK}}}
 @media print{{.calwrap{{{_LIGHT}}}}}
 .calwrap{{color:var(--g-ink);font-family:'Roboto Condensed','Arial Narrow',Arial,sans-serif}}
 .calwrap h1{{font-size:14px;font-weight:600;margin:0 0 8px}}

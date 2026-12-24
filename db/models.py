@@ -5,7 +5,7 @@ import datetime as dt
 from typing import Optional
 
 from sqlalchemy import (JSON, Boolean, Date, DateTime, ForeignKey, Index, Integer, LargeBinary, String, Text,
-                        UniqueConstraint, func)
+                        UniqueConstraint, false, func)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -33,6 +33,18 @@ class CalendarRow(Base):
     short_name: Mapped[str] = mapped_column(String(40))
     position: Mapped[int] = mapped_column(Integer, default=0)
     config: Mapped[dict] = mapped_column(JSONT)
+    accent: Mapped[str] = mapped_column(String(9), default="#1b2540", server_default="#1b2540")     # band colour of its page
+    builtin: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())            # shipped with the app: can be reset, not deleted
+
+
+class KindRow(Base):
+    """Competition type (MČR, Český pohár, ...): the global classification of an event and its colour in the app's lists."""
+    __tablename__ = "event_kinds"
+    key: Mapped[str] = mapped_column(String(20), primary_key=True)
+    label: Mapped[str] = mapped_column(String(80))
+    color: Mapped[str] = mapped_column(String(9))
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    builtin: Mapped[bool] = mapped_column(Boolean, default=False)
 
 
 class ImportRow(Base):
@@ -78,7 +90,8 @@ class ChangeLog(Base):
     username: Mapped[Optional[str]] = mapped_column(String(80))
     action: Mapped[str] = mapped_column(String(24))
     object_type: Mapped[str] = mapped_column(String(12))
-    object_id: Mapped[int] = mapped_column(Integer)
+    object_id: Mapped[int] = mapped_column(Integer)                       # 0 for objects with a text key
+    object_key: Mapped[Optional[str]] = mapped_column(String(40))         # calendar / kind key
     before: Mapped[Optional[dict]] = mapped_column(JSONT)
     after: Mapped[Optional[dict]] = mapped_column(JSONT)
     batch_id: Mapped[Optional[str]] = mapped_column(String(36), index=True)
@@ -107,6 +120,7 @@ class EventRow(Base):
     import_id: Mapped[Optional[int]] = mapped_column(ForeignKey("imports.id", ondelete="SET NULL"))
     series_id: Mapped[Optional[int]] = mapped_column(ForeignKey("series.id", ondelete="SET NULL"), index=True)
     carried_from_id: Mapped[Optional[int]] = mapped_column(ForeignKey("events.id", ondelete="SET NULL"), index=True)
+    skipped_seasons: Mapped[list] = mapped_column(JSONT, default=list, server_default="[]")   # "letos se nekoná": not offered for these
     created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
     placements: Mapped[list["PlacementRow"]] = relationship(
@@ -144,5 +158,7 @@ class VersionRow(Base):
     html: Mapped[str] = mapped_column(Text)
     event_count: Mapped[int] = mapped_column(Integer, default=0)
     warning_count: Mapped[int] = mapped_column(Integer, default=0)
+    snapshot: Mapped[Optional[dict]] = mapped_column(JSONT)          # what was shown (core/versions.py); NULL before 1.3.0
+    changes: Mapped[Optional[dict]] = mapped_column(JSONT)           # summary against the previous version
     share_token: Mapped[Optional[str]] = mapped_column(String(64), unique=True)
     __table_args__ = (Index("ix_versions_cal_year", "calendar_key", "year"),)

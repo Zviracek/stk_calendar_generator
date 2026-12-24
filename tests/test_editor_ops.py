@@ -3,13 +3,13 @@ import datetime as dt
 import pytest
 
 from core.layout import build_grid
-from core.presets import KIND_LABELS, load_all
+from core.presets import KINDS as KIND_PRESETS, load_all
 from db import ops, repo, session as dbs
 from db.models import EventRow
 
 d = dt.date
 CATS = {"M", "W", "MU21", "WU21", "MU18", "WU18", "MU16", "WU16", "MU14", "WU14", "MU12", "WU12", "U10", "U8", "ost"}
-KINDS = set(KIND_LABELS)
+KINDS = set(KIND_PRESETS)
 
 
 def make(s, name="Turnaj", date=d(2027, 3, 6), cats=("MU14", "WU14"), kind="PK", **kw):

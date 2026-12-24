@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}Nastavení {{ row.short_name }}{% endblock %}
+{% macro yesno(name, on, label) %}<select name="{{ name }}" aria-label="{{ label }}"><option value="">ne</option><option value="1" {% if on %}selected{% endif %}>ano</option></select>{% endmacro %}
+{% macro tools() %}<td class="rowtools"><button type="button" class="ghost sm" data-row="up" aria-label="Posunout výš" title="Výš">↑</button><button type="button" class="ghost sm" data-row="down" aria-label="Posunout níž" title="Níž">↓</button><button type="button" class="ghost sm" data-row="del" aria-label="Odebrat" title="Odebrat">×</button></td>{% endmacro %}
+{% macro col_row(c) %}<tr>
+  <td><textarea name="col_header" rows="3" cols="22" aria-label="Nadpis">{{ c.header }}</textarea></td>
+  <td><input name="col_subheader" value="{{ c.subheader }}" size="8" aria-label="Podnadpis"></td>
+  <td><input name="col_cats" value="{{ c.cats }}" size="14" aria-label="Kategorie"></td>
+  <td><select name="col_level" aria-label="Úroveň"><option value="">vše</option><option value="domestic" {% if c.level == 'domestic' %}selected{% endif %}>domácí</option><option value="european" {% if c.level == 'european' %}selected{% endif %}>IJF/EJU</option></select></td>
+  <td><select name="col_tint" aria-label="Podbarvení"><option value="">žádné</option><option value="blue" {% if c.tint == 'blue' %}selected{% endif %}>modré</option><option value="pink" {% if c.tint == 'pink' %}selected{% endif %}>růžové</option></select></td>
+  <td>{{ yesno('col_sep', c.sep, 'Silná čára vlevo') }}</td><td>{{ yesno('col_join', c.join, 'Spojit nadpis s předchozím') }}</td>{{ tools() }}</tr>{% endmacro %}
+{% macro st_row(s) %}<tr>
+  <td><input type="hidden" name="st_key" value="{{ s.key }}"><input name="st_label" value="{{ s.label }}" size="34" aria-label="Popis v legendě"></td>
+  <td><input type="color" name="st_bg" value="{{ s.bg }}" aria-label="Barva pozadí"></td><td><input type="color" name="st_fg" value="{{ s.fg }}" aria-label="Barva písma"></td>
+  <td class="muted">{% if s.key == spec.tentative_key %}nepotvrzené termíny{% elif used_styles.get(s.key) %}{{ used_styles[s.key] }}× vlastní nastavení{% endif %}</td>{{ tools() }}</tr>{% endmacro %}
+{% macro tag_row(t) %}<tr>
+  <td><input name="tag_tag" value="{{ t.tag }}" size="12" aria-label="Štítek"></td><td>{{ yesno('tag_bold', t.bold, 'Tučně') }}</td><td>{{ yesno('tag_use_color', t.use_color, 'Barevné písmo') }}</td>
+  <td><input type="color" name="tag_color" value="{{ t.color }}" aria-label="Barva písma"></td><td><input name="tag_cats" value="{{ t.cats }}" size="18" placeholder="všechny" aria-label="Jen ve sloupcích kategorií"></td>{{ tools() }}</tr>{% endmacro %}
+{% macro note_row(n) %}<tr><td style="width:75%"><textarea name="note_text" rows="2" style="width:100%" aria-label="Text poznámky">{{ n.text }}</textarea></td><td><input type="color" name="note_color" value="{{ n.color }}" aria-label="Barva poznámky"></td>{{ tools() }}</tr>{% endmacro %}
+{% block main %}
+<style>{{ grid_css|safe }}</style>
+<main class="page" style="max-width:1240px">
+  <p><a href="/settings">Nastavení</a></p>
+  <h1>Kalendář {{ row.short_name }}</h1>
+  <p class="muted">Platí pro všechny sezóny. Uložené verze a jejich PDF se nezmění.</p>
+  {% if error %}<div class="error" role="alert">{{ error }}</div>{% endif %}
+  <form method="post" action="/settings/calendar/{{ row.key }}" id="calform" data-preview="/settings/calendar/{{ row.key }}/preview">
+    <input type="hidden" name="csrf" value="{{ csrf(request) }}">
+    <fieldset style="max-width:none"><legend>Základ</legend>
+      <div class="rowline">
+        <div><label for="sn">Zkratka</label><input id="sn" name="short_name" value="{{ f.short_name }}" required maxlength="40" size="12"></div>
+        <div><label for="ti">Název v PDF</label><input id="ti" name="title" value="{{ f.title }}" required maxlength="200" size="38"></div>
+        <div><label for="ac">Barva stránky</label><input id="ac" type="color" name="accent" value="{{ f.accent }}"></div>
+        <div><label for="cw">Šířka sloupce</label><input id="cw" name="column_width" type="number" step="any" value="{{ f.column_width }}" style="width:90px"></div>
+        <div><label for="lr">Legenda: položek v řádku</label><input id="lr" name="legend_per_row" type="number" min="1" max="20" value="{{ f.legend_per_row }}" style="width:90px"></div>
+        <div><label for="cd">Datum v rohu buňky</label><select id="cd" name="corner_date">{% for k, n in (('auto', 'když je potřeba'), ('always', 'vždy'), ('off', 'nikdy')) %}<option value="{{ k }}" {% if f.corner_date == k %}selected{% endif %}>{{ n }}</option>{% endfor %}</select></div>
+      </div>
+      <label class="inline" style="margin-top:12px"><input type="checkbox" name="merge_adjacent" value="1" {% if f.merge_adjacent %}checked{% endif %}> Spojit stejné soutěže v sousedních sloupcích do jedné buňky</label>
+    </fieldset>
+
+    <fieldset style="max-width:none"><legend>Co kalendář zobrazuje</legend>
+      <div class="kindgrid">{% for k, r in kinds.items() %}{% set ru = f.rules.get(k, {}) %}
+        <label for="r_{{ k }}" class="kind" style="--k:{{ r.color }}">{{ r.label }}</label>
+        <div class="row" style="gap:8px"><select id="r_{{ k }}" name="rule_{{ k }}"><option value="">skrýt</option>{% for s in spec.styles if s.key != spec.tentative_key %}<option value="{{ s.key }}" {% if ru.style == s.key %}selected{% endif %}>{{ s.label }}</option>{% endfor %}</select>
+          {% if spec.has_levels() %}<select name="level_{{ k }}" aria-label="Sloupec pro {{ r.label }}"><option value="domestic">domácí</option><option value="european" {% if ru.level == 'european' %}selected{% endif %}>IJF/EJU</option></select>{% endif %}</div>{% endfor %}</div>
+      <p class="field-hint" style="margin-top:8px">Vybírá se z uložené legendy. Novou barvu proto nejdřív přidejte a uložte, pak ji tu přiřaďte.</p>
+    </fieldset>
+
+    <fieldset style="max-width:none"><legend>Legenda a barvy</legend>
+      <table class="list edit"><thead><tr><th>Popis</th><th>Pozadí</th><th>Písmo</th><th>Použití</th><th></th></tr></thead><tbody id="rows-st">{% for s in f.styles %}{{ st_row(s) }}{% endfor %}</tbody></table>
+      <template id="tpl-st">{{ st_row({'key': '', 'label': '', 'bg': '#cccccc', 'fg': '#000000'}) }}</template>
+      <button type="button" class="ghost sm" data-add="st">Přidat barvu</button>
+    </fieldset>
+
+    <fieldset style="max-width:none"><legend>Sloupce</legend>
+      <p class="field-hint" style="margin-top:0">V nadpisu se <code>{Y-21}</code> nahradí rokem kalendáře minus 21. Kategorie: {{ ALL_CATS|join(', ') }}.</p>
+      <div style="overflow-x:auto"><table class="list edit"><thead><tr><th>Nadpis</th><th>Podnadpis</th><th>Kategorie</th><th>Úroveň</th><th>Podbarvení</th><th>Čára vlevo</th><th>Spojit s předchozím</th><th></th></tr></thead><tbody id="rows-col">{% for c in f.columns %}{{ col_row(c) }}{% endfor %}</tbody></table></div>
+      <template id="tpl-col">{{ col_row({'header': '', 'subheader': '', 'cats': '', 'level': '', 'tint': '', 'sep': True, 'join': False}) }}</template>
+      <button type="button" class="ghost sm" data-add="col">Přidat sloupec</button>
+    </fieldset>
+
+    <fieldset style="max-width:none"><legend>Štítky</legend>
+      <table class="list edit"><thead><tr><th>Štítek</th><th>Tučně</th><th>Barevné písmo</th><th>Barva</th><th>Jen ve sloupcích</th><th></th></tr></thead><tbody id="rows-tag">{% for t in f.tags %}{{ tag_row(t) }}{% endfor %}</tbody></table>
+      <template id="tpl-tag">{{ tag_row({'tag': '', 'use_color': False, 'color': '#000000', 'bold': True, 'cats': ''}) }}</template>
+      <button type="button" class="ghost sm" data-add="tag">Přidat štítek</button>
+    </fieldset>
+
+    <fieldset style="max-width:none"><legend>Poznámky pod kalendářem</legend>
+      <table class="list edit"><tbody id="rows-note">{% for n in f.notes %}{{ note_row(n) }}{% endfor %}</tbody></table>
+      <template id="tpl-note">{{ note_row({'text': '', 'color': '#000000'}) }}</template>
+      <button type="button" class="ghost sm" data-add="note">Přidat poznámku</button>
+    </fieldset>
+
+    <div class="stickybar"><button type="submit">Uložit nastavení</button><button type="button" class="ghost" id="pv-show">Náhled</button>
+      <button type="submit" class="ghost" formaction="/settings/calendar/{{ row.key }}/preview.pdf" formtarget="_blank">Náhled PDF</button>
+      <span class="muted" id="pv-status" role="status" aria-live="polite">Náhled nic neukládá.</span></div>
+  </form>
+
+  <section id="pv" hidden>
+    <div class="row" style="align-items:center"><h2>Náhled <span id="pv-info" class="muted" style="font-weight:400;font-size:15px"></span></h2>
+      <label class="inline" for="pv-theme">Vzhled <select id="pv-theme"><option value="force-light">světlý (jako PDF)</option><option value="force-dark">tmavý</option></select></label></div>
+    <ul class="plain" id="pv-warn"></ul>
+    <div class="grid-wrap calwrap force-light" id="pv-grid"></div>
+  </section>
+
+  <div class="row" style="margin-top:34px">
+  {% if row.builtin %}<form method="post" action="/settings/calendar/{{ row.key }}/reset"><input type="hidden" name="csrf" value="{{ csrf(request) }}"><button class="danger" type="submit" data-confirm="Vrátit kalendář {{ row.short_name }} do výchozího nastavení? Vaše úpravy se zruší, půjdou ale vrátit na stránce Změny.">Obnovit výchozí nastavení</button></form>
+  {% else %}<form method="post" action="/settings/calendar/{{ row.key }}/delete"><input type="hidden" name="csrf" value="{{ csrf(request) }}"><button class="danger" type="submit" data-confirm="Smazat kalendář {{ row.short_name }}? Soutěže zůstanou.">Smazat kalendář</button></form>{% endif %}</div>
+</main>
+<script src="/static/settings.js" defer></script>
+{% endblock %}

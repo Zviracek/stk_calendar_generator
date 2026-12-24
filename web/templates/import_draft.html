@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_ui.html" import kind as kind_badge, event_line with context %}
 {% block title %}Kontrola importu {{ year }}{% endblock %}
 {% block main %}
 <main class="page">
@@ -29,11 +30,31 @@
   <h2>Hlášení</h2>
   {% include "_report.html" %}
 
-  <h2>Uložit</h2>
   <form method="post" action="/imports/draft/{{ did }}/commit">
     <input type="hidden" name="csrf" value="{{ csrf(request) }}">
+  <h2>Zařazení do sérií</h2>
+  <p class="muted">Jasné shody se zařadí samy ({{ sure_joins|length }}). Zbytek rozhodněte tady. Co nezařadíte, zůstane bez série a najdete to na stránce Série.</p>
+  {% if open_joins %}
+  <h3>Nejisté shody: rozhodněte <span class="count warn">{{ open_joins|length }}</span></h3>
+  <table class="list kinds"><thead><tr><th>Soutěž z importu</th><th>Série</th></tr></thead><tbody>
+    {% for j in open_joins %}<tr style="--k:{{ kind_color(j.event.kind) }}"><td>{{ event_line(j.event) }}<div>{{ kind_badge(j.event.kind) }}</div></td>
+      <td><select name="join_{{ -j.event.id }}" required aria-label="Série pro {{ j.event.name }}" style="max-width:420px"><option value="">vyberte…</option>
+        <option value="{{ j.series_id }}">návrh: {{ series[j.series_id].name }} ({{ series[j.series_id].cats|join(', ') }}), shoda {{ (j.score * 100)|round|int }} %</option><option value="none">nechat bez série</option>
+        <optgroup label="Jiná série">{% for s in series.values() if s.id != j.series_id %}<option value="{{ s.id }}">{{ s.name }} ({{ s.cats|join(', ') }})</option>{% endfor %}</optgroup></select></td></tr>{% endfor %}</tbody></table>
+  {% endif %}
+  {% if plan.groups %}
+  <h3>Nové série <span class="count">{{ plan.groups|length }}</span></h3>
+  <p class="field-hint">Soutěže, které se opakují, ale sérii ještě nemají. Zaškrtnuté se založí s importem.</p>
+  <table class="list kinds"><thead><tr><th style="width:36px"></th><th>Soutěže, které k sobě patří</th><th>Druh</th><th>Shoda</th></tr></thead><tbody>
+    {% for g in plan.groups %}<tr style="--k:{{ kind_color(g.events[-1].kind) }}"><td><input type="checkbox" name="group" value="{{ group_key(g) }}" {% if g.sure %}checked{% endif %} aria-label="Založit sérii {{ g.events[-1].name }}"></td>
+      <td>{% for e in g.events %}<div>{{ event_line(e) }}</div>{% endfor %}</td><td>{{ kind_badge(g.events[-1].kind) }}</td><td>{% if g.sure %}jasná{% else %}<span class="tag warn" style="margin:0">nejistá</span>{% endif %}</td></tr>{% endfor %}</tbody></table>
+  {% endif %}
+  {% if sure_joins %}<details class="panel" style="margin-top:12px"><summary>Zařadí se samy <span class="count">{{ sure_joins|length }}</span></summary><div class="body"><ul class="plain">{% for j in sure_joins %}<li>{{ event_line(j.event) }} → {{ series[j.series_id].name }}</li>{% endfor %}</ul></div></details>{% endif %}
+  {% if plan.alone %}<details class="panel"><summary>Zůstanou bez série <span class="count">{{ plan.alone|length }}</span></summary><div class="body"><ul class="plain">{% for e in plan.alone %}<li>{{ event_line(e) }}</li>{% endfor %}</ul></div></details>{% endif %}
+
+  <h2>Uložit</h2>
     {% if existing %}
-    <div class="error" role="alert" style="max-width:none">Rok {{ year }} už obsahuje {{ existing }} soutěží. Import je nahradí.</div>
+    <div class="error" role="alert" style="max-width:none">Rok {{ year }} už obsahuje {{ existing }} soutěží. Import je nahradí. Vazby na série a na další sezóny se přenesou na nové záznamy a celý import půjde vrátit na stránce Změny.</div>
     <label class="inline"><input type="checkbox" name="replace" value="1" required> Rozumím, nahradit {{ existing }} stávajících soutěží roku {{ year }}</label>
     {% endif %}
     <p style="margin-top:14px"><button type="submit">Importovat {{ rep.events }} soutěží</button> &nbsp;<a class="btn ghost" href="/imports/new">Začít znovu</a></p>

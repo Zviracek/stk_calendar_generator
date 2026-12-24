@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Nastavení{% endblock %}
+{% block main %}
+<main class="page" style="max-width:1180px">
+  <h1>Nastavení</h1>
+  <p class="muted">Změny platí hned pro všechny sezóny. Uložené verze se nemění. Každou úpravu jde vrátit na stránce <a href="/changes">Změny</a>.</p>
+  <nav class="jump"><a href="#kalendare">Kalendáře</a><a href="#druhy">Druhy soutěží</a></nav>
+
+  <h2 id="kalendare">Kalendáře</h2>
+  <table class="list">
+    <thead><tr><th>Kalendář</th><th>Název v PDF</th><th class="r">Sloupců</th><th>Zobrazuje druhy</th><th></th></tr></thead>
+    <tbody>{% for c in cals %}{% set sp = specs[c.key] %}
+      <tr><td style="white-space:nowrap"><span class="sw" style="background:{{ c.accent }}"></span><b>{{ c.short_name }}</b>{% if not c.builtin %} <span class="tag">vlastní</span>{% endif %}</td><td>{{ c.title }}</td><td class="r num">{{ sp.columns|length }}</td>
+        <td><div class="chips">{% for k in kinds if sp.kind_rules.get(k) and sp.kind_rules[k].visible %}<span class="chip">{{ kinds[k].label }}</span>{% else %}<span class="muted">nic</span>{% endfor %}</div></td>
+        <td class="r"><a class="btn ghost" href="/settings/calendar/{{ c.key }}">Upravit</a></td></tr>{% endfor %}</tbody>
+  </table>
+  <details class="panel" style="margin-top:14px"><summary>Nový kalendář</summary><div class="body">
+    <form method="post" action="/settings/calendars/new" class="row" style="margin-top:4px"><input type="hidden" name="csrf" value="{{ csrf(request) }}">
+      <div><label for="ns">Zkratka <span class="muted" style="font-weight:400">(záložka)</span></label><input id="ns" name="short_name" required maxlength="40" size="14"></div>
+      <div><label for="nt">Název v PDF</label><input id="nt" name="title" required maxlength="200" size="36"></div>
+      <div><label for="nc">Vyjít z kalendáře</label><select id="nc" name="source">{% for c in cals %}<option value="{{ c.key }}">{{ c.short_name }}</option>{% endfor %}</select></div>
+      <button type="submit">Vytvořit a upravit</button></form>
+    <p class="field-hint" style="margin-top:8px">Zkopírují se sloupce, barvy, štítky, poznámky i to, které druhy kalendář zobrazuje. Soutěže zůstávají společné pro všechny kalendáře.</p></div></details>
+
+  <div class="row" style="justify-content:space-between;align-items:end"><h2 id="druhy">Druhy soutěží</h2><a class="btn" href="/settings/kind/new">Nový druh</a></div>
+  <table class="list kinds">
+    <thead><tr><th>Druh</th><th class="r">Soutěží</th>{% for c in cals %}<th>{{ c.short_name }}</th>{% endfor %}<th></th></tr></thead>
+    <tbody>{% for k, r in kinds.items() %}
+      <tr style="--k:{{ r.color }}"><td><b>{{ r.label }}</b>{% if not r.builtin %} <span class="tag">vlastní</span>{% endif %}<div class="muted" style="font-size:13px">v importu: {{ k }}</div></td><td class="r num">{{ used[k] }}</td>
+        {% for c in cals %}{% set ru = specs[c.key].kind_rules.get(k) %}<td>{% if ru and ru.visible %}{% set st = specs[c.key].style(ru.style) %}<span class="sw" style="background:{{ st.bg if st else '#fff' }}"></span>{{ st.label if st else 'bez barvy' }}{% else %}<span class="muted">skryto</span>{% endif %}</td>{% endfor %}
+        <td class="r"><a class="btn ghost" href="/settings/kind/{{ k }}">Upravit</a></td></tr>{% endfor %}</tbody>
+  </table>
+</main>
+{% endblock %}

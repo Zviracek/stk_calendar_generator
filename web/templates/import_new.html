@@ -3,7 +3,7 @@
 {% block main %}
 <main class="page">
   <h1>Nový import</h1>
-  <p class="muted">Nahrajte jeden až tři soubory YAML. Nic se neuloží, dokud výsledek nezkontrolujete a nepotvrdíte.</p>
+  <p class="muted">Nahrajte soubor YAML pro jeden nebo více kalendářů. Nic se neuloží, dokud výsledek nezkontrolujete a nepotvrdíte.</p>
   {% if error %}<div class="error" role="alert">{{ error }}</div>{% endif %}
   <form method="post" action="/imports/check" enctype="multipart/form-data">
     <input type="hidden" name="csrf" value="{{ csrf(request) }}">
@@ -12,7 +12,7 @@
     <p class="field-hint">Záznamy s datem z jiného roku se nenaimportují a objeví se v hlášení.</p>
     {% for k, n in cals.items() %}
       <label for="f_{{ k }}">Soubor kalendáře {{ n }}</label>
-      <input id="f_{{ k }}" name="{{ k }}" type="file" accept=".yaml,.yml,text/yaml">
+      <div class="row"><input id="f_{{ k }}" name="{{ k }}" type="file" accept=".yaml,.yml,text/yaml"> <a href="/imports/sample/{{ k }}.yaml?year={{ year }}" download>Stáhnout ukázkový soubor</a></div>
     {% endfor %}
     <label class="inline" style="margin-top:18px"><input type="checkbox" name="convert_dates" value="1" checked> Převést data z názvů (např. „Tábor (6. – 8. 2.)“) na skutečné datum od–do</label>
     <label for="al">Potvrzené shody názvů <span class="muted" style="font-weight:400">(nepovinné)</span></label>

@@ -15,12 +15,12 @@ from fastapi.responses import JSONResponse
 
 from core.html import render_legend, render_pending, render_table
 from core.model import TENTATIVE, UNSCHEDULED, effective_parts
-from core.presets import KIND_LABELS
+from core.presets import CAT_LAYOUT
 from core.recurrence import RULE_LABELS
 from db import ops, repo
 from db.models import EventRow, SeriesRow
 from . import services as S
-from .phase2 import CAT_LAYOUT, STATUS_FORM
+from .phase2 import STATUS_FORM
 from .security import admin_user
 
 
@@ -57,7 +57,7 @@ def register(app, get_db):
 
     def known(db):
         specs = repo.load_specs(db)
-        return specs, {c for sp in specs.values() for col in sp.columns for c in col.cats} | {"ost"}
+        return specs, repo.known_cats(specs)
 
     def done(db, view: dict, **extra):
         db.commit()
@@ -115,7 +115,7 @@ def register(app, get_db):
             "status": ev.status, "kind": ev.kind, "cats": list(ev.cats), "tags": list(ev.tags), "show_date": ev.show_date, "note": ev.note,
             "season": row.season, "series": ({"id": ser.id, "name": ser.name, "rule": RULE_LABELS.get(ser.rule, ser.rule)} if ser else None),
             "calendars": cals},
-            "kinds": [{"value": k, "label": v} for k, v in KIND_LABELS.items()],
+            "kinds": [{"value": k, "label": r.label} for k, r in repo.load_kinds(db).items()],
             "statuses": [{"value": k, "label": v} for k, v in STATUS_FORM],
             "cats_layout": [{"label": l, "cats": c} for l, c in CAT_LAYOUT],
             "tag_options": sorted({t.tag for sp in specs.values() for t in sp.tag_styles} | {"Body", "Open"})}
@@ -142,7 +142,7 @@ def register(app, get_db):
             ch["end_date"] = day(ch["end_date"]) if ch["end_date"] else None
         if "tags" in ch and isinstance(ch["tags"], str):
             ch["tags"] = [t for t in ch["tags"].split(",")]
-        ops.patch_event(db, u["username"], eid, ch, cats, set(KIND_LABELS))
+        ops.patch_event(db, u["username"], eid, ch, cats, set(repo.load_kinds(db)))
         return done(db, b["view"])
 
     @app.post("/api/events/{eid:int}/move")
@@ -208,7 +208,7 @@ def register(app, get_db):
         specs, cats = known(db)
         ids = [int(i) for i in (b.get("ids") or [])]
         n = ops.bulk_edit(db, u["username"], specs, ids, b["action"], value=b.get("value"), calendar=b.get("calendar") or None,
-                          known_cats=cats, kinds=set(KIND_LABELS))
+                          known_cats=cats, kinds=set(repo.load_kinds(db)))
         return done(db, b["view"], count=n, select=[] if b["action"] == "delete" else ids)
 
     @app.post("/api/undo")

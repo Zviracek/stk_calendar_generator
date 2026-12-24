@@ -6,7 +6,7 @@ import sys
 
 from core.bundled import BUNDLED
 from core.importer import import_season
-from db import repo
+from db import imports, repo
 from db.session import session_scope
 
 
@@ -32,7 +32,7 @@ def main() -> int:
                 print(f"{year}: už obsahuje {have} soutěží, přeskočeno (použijte --replace).")
                 continue
             res = import_season(year, src, specs, aliases=aliases, convert_dates=not a.no_convert_dates)
-            repo.save_import(s, res, created_by="cli", replace=bool(have), options={"cli": True})
+            imports.save_import(s, res, created_by="cli", replace=bool(have), options={"cli": True})
             print(f"{year}: importováno {len(res.events)} soutěží.")
     return 0
 

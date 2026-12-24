@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_ui.html" import grouphead, foldall with context %}
 {% block title %}Převzetí sezóny {{ src }} → {{ dst }}{% endblock %}
 {% block main %}
 <main class="page" style="max-width:1240px">
@@ -15,35 +16,35 @@
   {% else %}
   <form method="post" action="/rollover/check">
     <input type="hidden" name="csrf" value="{{ csrf(request) }}"><input type="hidden" name="src" value="{{ src }}"><input type="hidden" name="dst" value="{{ dst }}">
-    <table class="list">
-      <thead><tr><th style="width:36px"></th><th>Soutěž</th><th>Kategorie</th><th>Loni</th><th>Pravidlo</th><th>Termín {{ dst }}</th><th>Už se nekoná</th></tr></thead>
-      <tbody>
+    <p>{{ foldall() }}</p>
+    <table class="list kinds">
+      <thead><tr><th style="width:36px"></th><th>Soutěž</th><th>Kategorie</th><th>Loni</th><th>Pravidlo</th><th>Termín {{ dst }}</th><th>Koná se?</th></tr></thead>
       {% for kind, rows in groups.items() %}
-        <tr class="grouphead"><td><input type="checkbox" checked data-checkall="g_{{ kind }}" aria-label="Vybrat skupinu {{ kind_label(kind) }}"></td>
-          <td colspan="6">{{ kind_label(kind) }} <span class="muted" style="font-weight:400">({{ rows|length }})</span></td></tr>
+        <tbody class="grp" data-grp="roll:{{ kind }}">
+        {{ grouphead(kind_label(kind), rows|length, 6, kind_color(kind), 'g_' ~ kind, True) }}
         {% for r in rows %}{% set e = r.source %}
-        <tr>
+        <tr style="--k:{{ kind_color(kind) }}">
           <td><input type="checkbox" name="pick" value="{{ e.id }}" data-group="g_{{ kind }}" checked aria-label="Převzít {{ e.name }}"></td>
           <td><a href="/events/{{ e.id }}">{{ e.name }}</a>{% if r.moved_last_year %}<span class="tag warn" title="Loni se termín lišil od odhadu o víc než týden">posunulo se</span>{% endif %}</td>
           <td><div class="chips">{% for c in e.cats %}<span class="chip">{{ c }}</span>{% endfor %}</div></td>
           <td class="num muted" style="white-space:nowrap">{{ e.date|czwd }}{% if e.end %} – {{ e.end|cz }}{% endif %}</td>
           <td><span class="tag {{ 'warn' if r.manual }}">{{ RULE_LABELS[r.rule] }}</span>{% if r.rule == 'same_as_series' and r.params.series_id %}<div class="muted" style="font-size:13px">podle: {{ series_names.get(r.params.series_id|int, '?') }}</div>{% endif %}</td>
           <td style="white-space:nowrap">
-            <span class="stepper"><input type="date" id="d{{ e.id }}" name="date_{{ e.id }}" value="{{ r.proposed|iso }}" min="{{ dst }}-01-01" max="{{ dst }}-12-31">
+            <span class="stepper"><input type="date" id="d{{ e.id }}" name="date_{{ e.id }}" value="{{ r.proposed|iso }}" {% if r.anchor_id %}data-anchor="d{{ r.anchor_id }}" data-shift="{{ r.anchor_shift }}"{% endif %} min="{{ dst }}-01-01" max="{{ dst }}-12-31">
               <button type="button" class="ghost" data-step="-7" data-target="d{{ e.id }}" aria-label="o týden dříve">−1 t.</button><button type="button" class="ghost" data-step="7" data-target="d{{ e.id }}" aria-label="o týden později">+1 t.</button></span>
-            {% if not r.proposed %}<div class="muted" style="font-size:13px">{{ r.note or 'prázdné = bez termínu, doplní se později' }}</div>{% endif %}
+            {% if not r.proposed %}<div class="muted" style="font-size:13px">{{ (r.note ~ (', doplní se podle něj' if r.anchor_id else '')) if r.note else 'prázdné = bez termínu, doplní se později' }}</div>{% endif %}
           </td>
-          <td><input type="checkbox" name="retire_{{ e.id }}" value="1" aria-label="{{ e.name }} se už nekoná"></td>
+          <td><select name="retire_{{ e.id }}" aria-label="Koná se {{ e.name }}?"><option value="">ano</option><option value="skip">v roce {{ dst }} ne</option><option value="1">už nikdy</option></select></td>
         </tr>
         {% endfor %}
+        </tbody>
       {% endfor %}
-      </tbody>
     </table>
     <div class="stickybar">
       <label class="inline" for="ds">Převzaté termíny jsou</label>
       <select id="ds" name="dated_status"><option value="tentative">nepotvrzené (šedě)</option><option value="confirmed">potvrzené</option></select>
       <button type="submit">Zkontrolovat výběr</button>
-      <span class="muted">Řádek bez data se převezme jako „bez termínu“. Nic se zatím neuloží.</span>
+      <span class="muted">Řádek bez data se převezme jako „bez termínu“. Co se v roce {{ dst }} nekoná, se příště nabídne znovu. Nic se zatím neuloží.</span>
     </div>
   </form>
   {% endif %}

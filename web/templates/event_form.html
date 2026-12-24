@@ -68,7 +68,7 @@
 
     <fieldset><legend>Série</legend>
       <label for="series_id">Patří k sérii</label>
-      <select id="series_id" name="series_id"><option value="">{{ 'nová série (podle názvu)' if mode == 'new' else '—' }}</option>
+      <select id="series_id" name="series_id"><option value="">bez série</option><option value="new" {% if v.series_id == 'new' %}selected{% endif %}>založit novou sérii (podle názvu)</option>
         {% for s in series %}<option value="{{ s.id }}" {% if v.series_id|string == s.id|string %}selected{% endif %}>{{ s.name }} ({{ kind_label(s.kind) }})</option>{% endfor %}</select>
       <p class="field-hint">Série je opakující se soutěž. Podle ní se navrhuje termín příští sezóny.</p>
     </fieldset>

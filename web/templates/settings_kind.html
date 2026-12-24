@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Druh ' ~ r.label if r else 'Nový druh' }}{% endblock %}
+{% block main %}
+<main class="page">
+  <p><a href="/settings#druhy">Nastavení</a></p>
+  <h1>{{ r.label if r else 'Nový druh soutěže' }}</h1>
+  {% if error %}<div class="error" role="alert">{{ error }}</div>{% endif %}
+  <form method="post" action="/settings/kind/{{ r.key if r else 'new' }}">
+    <input type="hidden" name="csrf" value="{{ csrf(request) }}">
+    <div class="rowline"><div><label for="label">Název</label><input id="label" name="label" value="{{ v.label }}" required maxlength="80" size="32"></div>
+      <div><label for="color">Barva v seznamech</label><input id="color" name="color" type="color" value="{{ v.color }}"></div></div>
+    <p class="field-hint">Touto barvou se druh pozná na stránkách Soutěže, Plánování a Série. Barvu v kalendáři a v PDF určuje legenda každého kalendáře níže.</p>
+    <fieldset><legend>V kalendářích</legend><div class="calsel" style="max-width:760px">
+      {% for c in cals %}{% set sp = specs[c.key] %}{% set ru = v.rules.get(c.key, {}) %}
+      <label for="s_{{ c.key }}" style="margin:0">{{ c.short_name }}</label>
+      <div class="row"><select id="s_{{ c.key }}" name="style_{{ c.key }}"><option value="">skrýt</option><option value="new" {% if ru.style == 'new' %}selected{% endif %}>zobrazit: přidat do legendy vlastní barvu druhu</option>
+          {% for st in sp.styles if st.key != sp.tentative_key %}<option value="{{ st.key }}" {% if ru.style == st.key %}selected{% endif %}>zobrazit: {{ st.label }}</option>{% endfor %}</select>
+        {% if sp.has_levels() %}<select name="level_{{ c.key }}" aria-label="Sloupec v kalendáři {{ c.short_name }}"><option value="domestic">domácí sloupec</option><option value="european" {% if ru.level == 'european' %}selected{% endif %}>sloupec IJF/EJU</option></select>{% endif %}</div>
+      {% endfor %}</div></fieldset>
+    <p style="margin-top:22px"><button type="submit">Uložit</button> &nbsp;<a class="btn ghost" href="/settings#druhy">Zrušit</a></p>
+  </form>
+  {% if r and not r.builtin %}<form method="post" action="/settings/kind/{{ r.key }}/delete" style="margin-top:26px"><input type="hidden" name="csrf" value="{{ csrf(request) }}">
+    <button class="danger" type="submit" {% if used %}disabled{% endif %} data-confirm="Smazat druh „{{ r.label }}“?">Smazat druh</button>{% if used %} <span class="muted">Má {{ used }} soutěží, nejdřív jim změňte druh.</span>{% endif %}</form>{% endif %}
+</main>
+{% endblock %}

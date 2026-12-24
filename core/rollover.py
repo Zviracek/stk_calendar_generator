@@ -34,6 +34,8 @@ class Row:
     proposed_end: Optional[dt.date]
     note: str = ""
     moved_last_year: bool = False
+    anchor_id: Optional[int] = None         # follower: the source event whose new date decides
+    anchor_shift: int = 0                   # ... and how many days after it this one is
 
     @property
     def manual(self) -> bool:
@@ -59,7 +61,7 @@ def candidates(source_events: list, series: dict, carried_ids: set, target_year:
     carried_target = {t.carried_from_id: t for t in target_events if t.carried_from_id}
     rows: list = []
     for e in sorted(source_events, key=lambda e: (e.date or dt.date.max, e.id)):
-        if e.date is None or e.status == CANCELLED or e.id in carried_ids:
+        if e.date is None or e.status == CANCELLED or e.id in carried_ids or target_year in e.skipped:
             continue
         s = series.get(e.series_id)
         if s is not None and not s.active:
@@ -82,6 +84,8 @@ def candidates(source_events: list, series: dict, carried_ids: set, target_year:
             r.note = "navazující série nemá v původní sezóně žádný termín"
             continue
         a = min(pool, key=lambda x: abs((x.date - r.source.date).days))
+        r.anchor_id = a.id
+        r.anchor_shift = (r.source.date - a.date).days + 7 * int((r.params or {}).get("extra_weeks") or 0)
         a_target = carried_target[a.id].date if a.id in carried_target else resolved.get(a.id)
         p = propose("same_as_series", r.source.date, r.source.end, target_year, r.params,
                     anchor_start=a_target, anchor_delta_days=(r.source.date - a.date).days)
@@ -98,6 +102,7 @@ class Pick:
     source_id: int
     date: Optional[dt.date] = None          # None = carry as 'unscheduled' placeholder
     retire: bool = False                    # series no longer takes place: do not carry, deactivate the series
+    skip: bool = False                      # not this season only: do not carry, offer it again next year
 
 
 @dataclass
@@ -120,28 +125,40 @@ class NewEvent:
     placements: dict = field(default_factory=dict)
 
 
-def build_new_events(rows: dict, picks: list, target_year: int, dated_status: str = TENTATIVE) -> tuple:
-    """-> (new_events, series_to_retire, errors). `rows`: {source_id: Row}. Never touches anything."""
-    out, retire, errors = [], [], []
+@dataclass
+class Outcome:
+    """What a set of picks will do. Never touches anything."""
+    new: list = field(default_factory=list)          # [NewEvent]
+    retire: list = field(default_factory=list)       # source event ids whose series ends for good
+    skip: list = field(default_factory=list)         # source event ids left out of the target season only
+    errors: list = field(default_factory=list)
+
+
+def build_new_events(rows: dict, picks: list, target_year: int, dated_status: str = TENTATIVE) -> Outcome:
+    """`rows`: {source_id: Row}."""
+    out, seen = Outcome(), set()
     for pk in picks:
         r = rows.get(pk.source_id)
-        if r is None:
-            errors.append(f"Soutěž {pk.source_id} už není k převzetí.")
+        if pk.source_id in seen:
+            out.errors.append(f"Soutěž {pk.source_id} je ve výběru dvakrát.")
             continue
-        if pk.retire:
-            if r.series is not None:
-                retire.append(r.series.id)
+        seen.add(pk.source_id)
+        if r is None:
+            out.errors.append(f"Soutěž {pk.source_id} už není k převzetí.")
+            continue
+        if pk.retire or pk.skip:
+            (out.retire if pk.retire else out.skip).append(pk.source_id)
             continue
         ev = r.source
         if pk.date is not None and pk.date.year != target_year:
-            errors.append(f"„{ev.name}“: termín {pk.date.strftime('%d.%m.%Y')} není v roce {target_year}.")
+            out.errors.append(f"„{ev.name}“: termín {pk.date.strftime('%d.%m.%Y')} není v roce {target_year}.")
             continue
         end = None
         if pk.date is not None and ev.end and ev.end != ev.date:
             end = pk.date + (ev.end - ev.date)
-        out.append(NewEvent(
+        out.new.append(NewEvent(
             source_id=ev.id, series_id=ev.series_id, name=ev.name, date=pk.date, end=end,
             status=dated_status if pk.date is not None else UNSCHEDULED, season=target_year, kind=ev.kind,
             cats=tuple(ev.cats), tags=tuple(ev.tags), show_date=ev.show_date, group=ev.group, note=ev.note,
             order=ev.order, order_by_cal=dict(ev.order_by_cal), placements=copy.deepcopy(ev.placements)))
-    return out, sorted(set(retire)), errors
+    return out

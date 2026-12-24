@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_ui.html" import changes %}
 {% block title %}{{ cals[cal] }} {{ year }}{% endblock %}
 {% block main %}
 <style>{{ grid_css|safe }}</style>
@@ -7,6 +8,7 @@
     <nav class="tabs" aria-label="Kalendář">
       {% for k, n in cals.items() %}<a href="/c/{{ k }}/{{ year }}?{{ opts.qs() }}" {% if k == cal %}aria-current="page"{% endif %}>{{ n }}</a>{% endfor %}
     </nav>
+    {% if is_admin %}<a href="/settings/calendar/{{ cal }}">Nastavení kalendáře</a>{% endif %}
     <form method="get" action="/c/{{ cal }}/{{ year }}">
       <label class="inline" for="yr">Rok
         <select id="yr" data-goto="/c/{{ cal }}/__Y__?{{ opts.qs() }}">
@@ -93,11 +95,11 @@
   <h2 id="verze">Uložené verze {{ cals[cal] }} {{ year }}</h2>
   {% if versions %}
   <table class="list">
-    <thead><tr><th>Verze</th><th>Datum</th><th class="r">Soutěží</th><th>Uložil(a)</th><th>Sdílení</th><th></th></tr></thead>
+    <thead><tr><th>Verze</th><th>Datum</th><th class="r">Soutěží</th><th>Změny</th><th>Uložil(a)</th><th>Sdílení</th><th></th></tr></thead>
     <tbody>
     {% for v in versions %}
     <tr>
-      <td><b>{{ v.label }}</b></td><td>{{ v.date_str }}</td><td class="r num">{{ v.event_count }}</td><td class="muted">{{ v.created_by }}</td>
+      <td><b>{{ v.label }}</b></td><td>{{ v.date_str }}</td><td class="r num">{{ v.event_count }}</td><td>{{ changes(v.changes) }}</td><td class="muted">{{ v.created_by }}</td>
       <td>
         {% if v.share_token %}
           <div class="sharebox"><input id="sh{{ v.id }}" readonly value="{{ base_url }}/share/{{ v.share_token }}" aria-label="Odkaz ke sdílení"><button class="ghost" type="button" data-copy="sh{{ v.id }}">Kopírovat</button>

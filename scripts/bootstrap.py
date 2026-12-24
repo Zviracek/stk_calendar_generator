@@ -14,9 +14,6 @@ def main() -> int:
         created = repo.seed_calendars(s)
         if created:
             print(f"bootstrap: calendars created: {', '.join(created)}")
-        linked = repo.ensure_series(s)                 # after an upgrade from 1.0.x: give existing events their series
-        if linked:
-            print(f"bootstrap: {linked} series created for existing events")
         if s.query(User).count() == 0:
             name, pw = os.environ.get("ADMIN_USERNAME", "admin").strip(), os.environ.get("ADMIN_PASSWORD", "")
             if len(pw) < 10 or pw.startswith("change-me"):

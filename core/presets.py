@@ -76,11 +76,19 @@ KIND_RULES = {
              "PK": _H, "JC": _H, "KK": _H, "EJU": _H, "EJUCZ": _H},
 }
 
-KIND_LABELS = {
-    "PK": "KSJu PK", "JC": "KSJu JČ", "KK": "KSJu KK", "EJU": "EJU", "EJUCZ": "EJU v ČR",
-    "MCR": "MČR / přebory", "CSJU": "Český pohár / ČSJU", "DL": "DL, I. L, EXL",
-    "KV": "Krajský výběr", "TUR": "Ostatní turnaje", "JCPL": "Klubové akce",
+# Competition types the app starts with: key -> (label, colour in the lists). Editable afterwards in Nastavení.
+# Colours come from the PDF legends; KV, TUR and JCPL got their own because there they repeat PK, KK and CSJU.
+KINDS = {
+    "PK": ("KSJu PK", "#ffc000"), "JC": ("KSJu JČ", "#ffff00"), "KK": ("KSJu KK", "#ffccff"),
+    "EJU": ("EJU", "#00b0f0"), "EJUCZ": ("EJU v ČR", "#0070c0"),
+    "MCR": ("MČR / přebory", "#e46c0a"), "CSJU": ("Český pohár / ČSJU", "#92d050"), "DL": ("DL, I. L, EXL", "#c6d9f1"),
+    "KV": ("Krajský výběr", "#16a085"), "TUR": ("Ostatní turnaje", "#9b6dd6"), "JCPL": ("Klubové akce", "#c0392b"),
 }
+ACCENTS = {"ksju": "#e46c0a", "csju": "#92d050", "jcpl": "#ffc000"}
+
+CAT_LAYOUT = [("Muži / chlapci", ["M", "MU21", "MU18", "MU16", "MU14", "MU12", "U10", "U8"]),
+              ("Ženy / dívky", ["W", "WU21", "WU18", "WU16", "WU14", "WU12"]), ("Ostatní", ["ost"])]
+ALL_CATS = tuple(c for _, cats in CAT_LAYOUT for c in cats)
 
 
 def _load_yaml(key: str) -> dict:
