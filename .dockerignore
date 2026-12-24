@@ -1,0 +1,13 @@
+.git
+.env
+.pytest_cache
+__pycache__
+*.pyc
+out/
+backups/
+tests/
+golden/
+legacy_code/
+docs/
+*.zip
+e2e/

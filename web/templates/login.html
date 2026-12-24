@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Přihlášení{% endblock %}
+{% block main %}
+<main class="login">
+  <h1>Přihlášení</h1>
+  <p class="muted">Kalendář soutěží ČSJU, KSJu PK a Judoclubu Plzeň.</p>
+  {% if error %}<div class="error" role="alert">{{ error }}</div>{% endif %}
+  <form method="post" action="/login">
+    <input type="hidden" name="csrf" value="{{ csrf(request) }}">
+    <input type="hidden" name="next" value="{{ next }}">
+    <label for="u">Uživatelské jméno</label>
+    <input id="u" name="username" autocomplete="username" autofocus required style="width:100%">
+    <label for="p">Heslo</label>
+    <input id="p" name="password" type="password" autocomplete="current-password" required style="width:100%">
+    <p style="margin-top:18px"><button type="submit">Přihlásit se</button></p>
+  </form>
+</main>
+{% endblock %}

@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Chyba {{ code }}{% endblock %}
+{% block main %}
+<main class="page">
+  <h1>{{ message }}</h1>
+  <p class="muted">Chyba {{ code }}.</p>
+  <p><a class="btn ghost" href="/">Zpět na přehled</a></p>
+</main>
+{% endblock %}

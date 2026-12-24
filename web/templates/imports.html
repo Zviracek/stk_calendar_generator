@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Importy{% endblock %}
+{% block main %}
+<main class="page">
+  <div class="row" style="justify-content:space-between;align-items:center"><h1>Importy</h1>{% if is_admin %}<a class="btn" href="/imports/new">Nový import</a>{% endif %}</div>
+  <p class="muted">Načtení soutěží ze souborů YAML starého generátoru. Každý import ukládá hlášení o tom, co se našlo.</p>
+  {% if rows %}
+  <table class="list">
+    <thead><tr><th>Kdy</th><th>Rok</th><th class="r">Soutěží</th><th class="r">Nahrazeno</th><th>Kdo</th><th></th></tr></thead>
+    <tbody>
+    {% for r in rows %}<tr><td>{{ r.created_at|dt }}</td><td class="num">{{ r.year }}</td><td class="r num">{{ r.events_created }}</td><td class="r num">{{ r.replaced_events }}</td><td class="muted">{{ r.created_by }}</td><td class="r"><a href="/imports/{{ r.id }}">Hlášení</a></td></tr>{% endfor %}
+    </tbody>
+  </table>
+  {% else %}<div class="empty"><h2 style="margin-top:0">Zatím žádný import</h2><p>{% if is_admin %}<a href="/imports/new">Nahrajte soubory</a> nebo načtěte přiložená data na úvodní stránce.{% endif %}</p></div>{% endif %}
+</main>
+{% endblock %}

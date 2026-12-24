@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Soutěže {{ year }}{% endblock %}
+{% block main %}
+<main class="page" style="max-width:1200px">
+  <div class="row" style="justify-content:space-between;align-items:center"><h1>Soutěže {{ year }}</h1>
+    {% if is_admin %}<a class="btn" href="/events/new?year={{ year }}">Nová soutěž</a>{% endif %}</div>
+  <p class="muted">Co se v kterém kalendáři zobrazí. Podtržená značka znamená, že kalendář má u soutěže vlastní nastavení.</p>
+  <form method="get" class="row" style="margin-bottom:16px">
+    <div><label for="y">Rok</label><select id="y" name="year" data-autosubmit>{% for y in years %}<option value="{{ y }}" {% if y == year %}selected{% endif %}>{{ y }}</option>{% endfor %}</select></div>
+    <div><label for="q">Hledat v názvu</label><input id="q" name="q" value="{{ q }}"></div>
+    <div><label for="k">Druh</label><select id="k" name="kind" data-autosubmit><option value="">všechny</option>{% for k in kinds %}<option value="{{ k }}" {% if k == kind %}selected{% endif %}>{{ kind_label(k) }}</option>{% endfor %}</select></div>
+    <div><label for="s">Stav</label><select id="s" name="status" data-autosubmit><option value="">všechny</option><option value="tentative" {% if status == 'tentative' %}selected{% endif %}>nepotvrzeno</option><option value="unscheduled" {% if status == 'unscheduled' %}selected{% endif %}>bez termínu</option><option value="confirmed" {% if status == 'confirmed' %}selected{% endif %}>potvrzeno</option></select></div>
+    <button class="ghost" type="submit">Hledat</button>
+  </form>
+  {% if rows %}
+  <table class="list">
+    <thead><tr><th>Datum</th><th>Název</th><th>Druh</th><th>Kategorie</th>{% for k, n in cals.items() %}<th>{{ n }}</th>{% endfor %}</tr></thead>
+    <tbody>
+    {% for r in rows %}{% set e = r.ev %}
+      <tr>
+        <td class="num" style="white-space:nowrap">{% if e.date %}{{ e.date|cz }}{% if e.end %} – {{ e.end|cz }}{% endif %}{% else %}<span class="tag">bez termínu</span>{% endif %}</td>
+        <td><a href="/events/{{ e.id }}">{{ e.name }}</a>{% if e.status == 'tentative' %} <span class="chip">nepotvrzeno</span>{% elif e.status == 'cancelled' %} <span class="chip">zrušeno</span>{% endif %}</td>
+        <td>{{ kind_label(e.kind) }}</td>
+        <td><div class="chips">{% for c in e.cats %}<span class="chip">{{ c }}</span>{% endfor %}</div></td>
+        {% for k in cals %}{% set p = r.pres[k] %}<td><span class="pres {{ 'on' if p.shown else 'off' }} {{ 'ov' if p.override }}" title="{{ 'zobrazeno' if p.shown else 'skryto' }}{{ ', vlastní nastavení' if p.override }}">{{ '✓' if p.shown else '–' }}</span></td>{% endfor %}
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <p class="muted" style="margin-top:10px">{{ rows|length }} soutěží</p>
+  {% else %}<div class="empty">Nic neodpovídá filtru{% if not years %}. Zatím nejsou naimportované žádné soutěže{% endif %}.</div>{% endif %}
+</main>
+{% endblock %}

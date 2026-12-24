@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}{{ ev.name }}{% endblock %}
+{% block main %}
+<main class="page">
+  <p><a href="/events?year={{ season }}">Soutěže {{ season }}</a></p>
+  <div class="row" style="justify-content:space-between;align-items:center"><h1>{{ ev.name }}</h1>
+    {% if is_admin %}<div class="row">
+      <a class="btn" href="/events/{{ ev.id }}/edit">Upravit</a>
+      <form method="post" action="/events/{{ ev.id }}/duplicate"><input type="hidden" name="csrf" value="{{ csrf(request) }}"><button class="ghost" type="submit">Duplikovat</button></form>
+      <form method="post" action="/events/{{ ev.id }}/delete"><input type="hidden" name="csrf" value="{{ csrf(request) }}"><button class="danger" type="submit" data-confirm="Smazat soutěž „{{ ev.name }}“? Na stránce Změny ji půjde vrátit.">Smazat</button></form></div>{% endif %}</div>
+  <p class="muted">{% if ev.date %}{{ ev.date|czwd }}{% if ev.end %} až {{ ev.end|czwd }}{% endif %}{% else %}bez termínu, sezóna {{ season }}{% endif %}, {{ status_label(ev.status) }}, druh: {{ kind_label(ev.kind) }}</p>
+  {% if src %}<p class="muted">Převzato z {{ src.date.year if src.date else '' }}: <a href="/events/{{ src.id }}">{{ src.name }}</a>{% if src.date %} ({{ src.date|czwd }}){% endif %}</p>{% endif %}
+  <table class="list" style="max-width:640px">
+    <tbody>
+      <tr><th>Kategorie</th><td><div class="chips">{% for c in ev.cats %}<span class="chip">{{ c }}</span>{% endfor %}</div></td></tr>
+      <tr><th>Štítky</th><td>{{ ev.tags|join(', ') or '–' }}</td></tr>
+      <tr><th>Datum v rohu</th><td>{{ 'vždy' if ev.show_date else 'podle pravidla kalendáře' }}</td></tr>
+      {% if ev.legacy_name and ev.legacy_name != ev.name %}<tr><th>Původní název</th><td>{{ ev.legacy_name }}</td></tr>{% endif %}
+    </tbody>
+  </table>
+  {% if series %}
+  <h2>Série</h2>
+  <p><b>{{ series.name }}</b>, pravidlo pro příští sezónu: <span class="tag">{{ RULE_LABELS[series.rule] }}</span> {% if is_admin %}<a href="/series?q={{ series.name|urlencode }}">změnit</a>{% endif %}</p>
+  <p class="num">{% for h in hist %}<a href="/events/{{ h.id }}" style="margin-right:12px">{{ h.date|cz if h.date else 'bez termínu (' ~ h.season ~ ')' }}</a>{% endfor %}</p>
+  {% endif %}
+  <h2>Jak se zobrazí v kalendářích</h2>
+  <table class="list">
+    <thead><tr><th>Kalendář</th><th>Zobrazení</th></tr></thead>
+    <tbody>
+    {% for c in per %}
+      <tr>
+        <td><a href="/c/{{ c.key }}/{{ season }}">{{ cals[c.key] }}</a></td>
+        <td>
+          {% if c.parts %}
+            {% for x in c.parts %}<div style="margin-bottom:4px">{% if x.style %}<span class="sw" style="background:{{ x.style.bg }}"></span>{{ x.style.label }}{% endif %}
+              {% if x.p.name != ev.name %} jako „{{ x.p.name }}“{% endif %} <span class="muted">{{ x.p.cats|join(', ') }}</span></div>{% endfor %}
+          {% else %}<span class="muted">skryto{% if not c.rule or not c.rule.visible %} (druh „{{ kind_label(ev.kind) }}“ se v tomto kalendáři standardně nezobrazuje){% endif %}</span>{% endif %}
+          {% if c.override %}<div class="muted" style="font-size:14px">vlastní nastavení pro tento kalendář</div>{% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</main>
+{% endblock %}

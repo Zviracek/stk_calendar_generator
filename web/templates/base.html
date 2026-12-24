@@ -1,0 +1,37 @@
+{%- set accents = {'ksju':'#e46c0a','csju':'#92d050','jcpl':'#ffc000'} -%}
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>{% block title %}Kalendář soutěží{% endblock %}</title>
+<script src="/static/theme.js"></script>
+<link rel="stylesheet" href="/static/app.css">
+<script src="/static/app.js" defer></script>
+</head>
+<body{% if cal is defined and cal in accents %} style="--obi:{{ accents[cal] }};--accent:{{ accents[cal] }}"{% endif %}>
+{% if user %}
+<header class="bar">
+  <a class="brand" href="/">Kalendář soutěží</a>
+  <nav aria-label="Hlavní">
+    <a href="/" {% if path == '/' %}aria-current="page"{% endif %}>Přehled</a>
+    <a href="/events" {% if path.startswith('/events') %}aria-current="page"{% endif %}>Soutěže</a>
+    <a href="/plan" {% if path.startswith('/plan') or path.startswith('/rollover') %}aria-current="page"{% endif %}>Plánování</a>
+    <a href="/series" {% if path.startswith('/series') %}aria-current="page"{% endif %}>Série</a>
+    <a href="/versions" {% if path.startswith('/versions') %}aria-current="page"{% endif %}>Verze</a>
+    <a href="/imports" {% if path.startswith('/imports') %}aria-current="page"{% endif %}>Importy</a>
+    <a href="/changes" {% if path.startswith('/changes') %}aria-current="page"{% endif %}>Změny</a>
+  </nav>
+  <form method="post" action="/logout">
+    <input type="hidden" name="csrf" value="{{ csrf(request) }}">
+    <button class="themebtn" type="button" id="theme-toggle" title="Vzhled: automaticky / světlý / tmavý" aria-label="Přepnout vzhled">Vzhled</button>
+    <span>{{ user }}</span><button class="ghost" type="submit">Odhlásit</button>
+  </form>
+</header>
+{% endif %}
+{% if flash %}<div class="flash {{ flash.level if flash.level != 'ok' else '' }}" role="status">{{ flash.msg }}</div>{% endif %}
+{% block main %}{% endblock %}
+<footer>Kalendář soutěží {{ version }}</footer>
+</body>
+</html>

@@ -1,0 +1,1616 @@
+{
+ "mode": "csju",
+ "data_file": "competitions_csju_2026.yaml",
+ "year": 2026,
+ "version": "v1",
+ "date": "18.01.2026",
+ "error": "KeyError('cat')",
+ "missing": [
+  [
+   "2025-07-05",
+   [
+    "EC Prague"
+   ]
+  ],
+  [
+   "2025-09-27",
+   [
+    "EC Prague"
+   ]
+  ],
+  [
+   "2025-10-18",
+   [
+    "MČR"
+   ]
+  ]
+ ],
+ "popups": [
+  "Too many events",
+  "Too many events"
+ ],
+ "colWidths_len": 18,
+ "ncols": 18,
+ "nrows": 52,
+ "rows": [
+  [
+   "Datum",
+   null,
+   null,
+   "Muži\n2005 a starší",
+   null,
+   "Ženy\n2005 a starší",
+   null,
+   "Junioři MU21\n2006 až 2008",
+   null,
+   "Juniorky WU21\n2006 až 2008",
+   null,
+   "Dorostenci MU18\n2009 až 2010",
+   null,
+   "Dorostenky WU18\n2009 až 2010",
+   null,
+   "Mladší Dorostenci\nMU16\nStarší žáci MU14\n2011 až 2012\n2013 až 2014",
+   "Mladší Dorostenky\nWU16\nStarší žačky WU14\n2011 až 2012\n2013 až 2014",
+   "VT, školení"
+  ],
+  [
+   null,
+   null,
+   null,
+   "CSJU",
+   "IJF/EJU",
+   "CSJU",
+   "IJF/EJU",
+   "CSJU",
+   "IJF/EJU",
+   "CSJU",
+   "IJF/EJU",
+   "CSJU",
+   "IJF/EJU",
+   "CSJU",
+   "IJF/EJU",
+   null,
+   null,
+   null
+  ],
+  [
+   {
+    "month_text": "LEDEN"
+   },
+   "3",
+   "4",
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   "10",
+   "11",
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   "17",
+   "18",
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   "24",
+   "25",
+   [
+    {
+     "text": "PO nadějí Prostějov",
+     "bg": "#92d050",
+     "font": "RobotoCondensed",
+     "size": 6,
+     "fg": "#000000"
+    }
+   ],
+   null,
+   [
+    {
+     "text": "PO nadějí Prostějov",
+     "bg": "#92d050",
+     "font": "RobotoCondensed",
+     "size": 6,
+     "fg": "#000000"
+    }
+   ],
+   null,
+   null,
+   null,
+   null,
+   null,
+   [
+    {
+     "text": "PO nadějí Prostějov",
+     "bg": "#92d050",
+     "font": "RobotoCondensed",
+     "size": 6,
+     "fg": "#000000"
+    }
+   ],
+   null,
+   [
+    {
+     "text": "PO nadějí Prostějov",
+     "bg": "#92d050",
+     "font": "RobotoCondensed",
+     "size": 6,
+     "fg": "#000000"
+    }
+   ],
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   "31",
+   "1",
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   [
+    {
+     "text": "Kvalifikace DL",
+     "bg": "#c6d9f1",
+     "font": "RobotoCondensed",
+     "size": 6,
+     "fg": "#000000"
+    }
+   ],
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   {
+    "month_text": "ÚNOR"
+   },
+   "7",
+   "8",
+   [
+    {
+     "text": "ČP Praha",
+     "bg": "#92d050",
+     "font": "RobotoCondensed",
+     "size": 6,
+     "fg": "#000000"
+    }
+   ],
+   null,
+   [
+    {
+     "text": "ČP Praha",
+     "bg": "#92d050",
+     "font": "RobotoCondensed",
+     "size": 6,
+     "fg": "#000000"
+    }
+   ],
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   "14",
+   "15",
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   "21",
+   "22",
+   [
+    {
+     "text": "Kvalifikace I. L",
+     "bg": "#c6d9f1",
+     "font": "RobotoCondensed",
+     "size": 6,
+     "fg": "#000000"
+    }
+   ],
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   "28",
+   "1",
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   [
+    {
+     "text": "MČR",
+     "bg": "#e46c0a",
+     "font": "RobotoCondensed",
+     "size": 6,
+     "fg": "#000000"
+    }
+   ],
+   null,
+   [
+    {
+     "text": "MČR",
+     "bg": "#e46c0a",
+     "font": "RobotoCondensed",
+     "size": 6,
+     "fg": "#000000"
+    }
+   ],
+   null,
+   null,
+   null
+  ],
+  [
+   {
+    "month_text": "BŘEZEN"
+   },
+   "7",
+   "8",
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   [
+    {
+     "text": "DL 1. kolo",
+     "bg": "#c6d9f1",
+     "font": "RobotoCondensed",
+     "size": 6,
+     "fg": "#000000"
+    }
+   ],
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   "14",
+   "15",
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   "21",
+   "22",
+   [
+    {
+     "text": "ČP Ostrava",
+     "bg": "#92d050",
+     "font": "RobotoCondensed",
+     "size": 6,
+     "fg": "#000000"
+    }
+   ],
+   null,
+   [
+    {
+     "text": "ČP Ostrava",
+     "bg": "#92d050",
+     "font": "RobotoCondensed",
+     "size": 6,
+     "fg": "#000000"
+    }
+   ],
+   null,
+   null,
+   null,
+   null,
+   null,
+   [
+    {
+     "text": "ČP Ostrava",
+     "bg": "#92d050",
+     "font": "RobotoCondensed",
+     "size": 6,
+     "fg": "#000000"
+    }
+   ],
+   null,
+   [
+    {
+     "text": "ČP Ostrava",
+     "bg": "#92d050",
+     "font": "RobotoCondensed",
+     "size": 6,
+     "fg": "#000000"
+    }
+   ],
+   null,
+   [
+    {
+     "text": "ČP Ostrava",
+     "bg": "#92d050",
+     "font": "RobotoCondensedBold",
+     "size": 4,
+     "fg": "#000000"
+    },
+    {
+     "text": "ČP Ostrava",
+     "bg": "#92d050",
+     "font": "RobotoCondensedBold",
+     "size": 4,
+     "fg": "#000000"
+    }
+   ],
+   [
+    {
+     "text": "ČP Ostrava",
+     "bg": "#92d050",
+     "font": "RobotoCondensedBold",
+     "size": 4,
+     "fg": "#000000"
+    },
+    {
+     "text": "ČP Ostrava",
+     "bg": "#92d050",
+     "font": "RobotoCondensedBold",
+     "size": 4,
+     "fg": "#000000"
+    }
+   ]
+  ],
+  [
+   null,
+   "28",
+   "29",
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   [
+    {
+     "text": "EC Teplice",
+     "bg": "#0070C0",
+     "font": "RobotoCondensed",
+     "size": 6,
+     "fg": "#000000"
+    }
+   ],
+   null,
+   [
+    {
+     "text": "EC Teplice",
+     "bg": "#0070C0",
+     "font": "RobotoCondensed",
+     "size": 6,
+     "fg": "#000000"
+    }
+   ],
+   null,
+   null
+  ],
+  [
+   {
+    "month_text": "DUBEN"
+   },
+   "4",
+   "5",
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   "11",
+   "12",
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   [
+    {
+     "text": "DL 2. kolo",
+     "bg": "#c6d9f1",
+     "font": "RobotoCondensed",
+     "size": 6,
+     "fg": "#000000"
+    }
+   ],
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   "18",
+   "19",
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   "25",
+   "26",
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   {
+    "month_text": "KVĚTEN"
+   },
+   "2",
+   "3",
+   [
+    {
+     "text": "ČP Nový Bydžov",
+     "bg": "#92d050",
+     "font": "RobotoCondensed",
+     "size": 6,
+     "fg": "#000000"
+    }
+   ],
+   null,
+   [
+    {
+     "text": "ČP Nový Bydžov",
+     "bg": "#92d050",
+     "font": "RobotoCondensed",
+     "size": 6,
+     "fg": "#000000"
+    }
+   ],
+   null,
+   [
+    {
+     "text": "ČP Nový Bydžov",
+     "bg": "#92d050",
+     "font": "RobotoCondensed",
+     "size": 6,
+     "fg": "#000000"
+    }
+   ],
+   null,
+   [
+    {
+     "text": "ČP Nový Bydžov",
+     "bg": "#92d050",
+     "font": "RobotoCondensed",
+     "size": 6,
+     "fg": "#000000"
+    }
+   ],
+   null,
+   [
+    {
+     "text": "ČP Nový Bydžov",
+     "bg": "#92d050",
+     "font": "RobotoCondensed",
+     "size": 6,
+     "fg": "#000000"
+    }
+   ],
+   null,
+   [
+    {
+     "text": "ČP Nový Bydžov",
+     "bg": "#92d050",
+     "font": "RobotoCondensed",
+     "size": 6,
+     "fg": "#000000"
+    }
+   ],
+   null,
+   [
+    {
+     "text": "ČP Nový Bydžov",
+     "bg": "#92d050",
+     "font": "RobotoCondensed",
+     "size": 6,
+     "fg": "#000000"
+    }
+   ],
+   [
+    {
+     "text": "ČP Nový Bydžov",
+     "bg": "#92d050",
+     "font": "RobotoCondensed",
+     "size": 6,
+     "fg": "#000000"
+    }
+   ]
+  ],
+  [
+   null,
+   "9",
+   "10",
+   [
+    {
+     "text": "I. L 1. kolo",
+     "bg": "#c6d9f1",
+     "font": "RobotoCondensed",
+     "size": 4,
+     "fg": "#000000"
+    },
+    {
+     "text": "EXL 1. kolo",
+     "bg": "#c6d9f1",
+     "font": "RobotoCondensed",
+     "size": 4,
+     "fg": "#000000"
+    }
+   ],
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   "16",
+   "17",
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   "23",
+   "24",
+   [
+    {
+     "text": "ČP Jablonec",
+     "bg": "#92d050",
+     "font": "RobotoCondensed",
+     "size": 6,
+     "fg": "#000000"
+    }
+   ],
+   null,
+   [
+    {
+     "text": "ČP Jablonec",
+     "bg": "#92d050",
+     "font": "RobotoCondensed",
+     "size": 6,
+     "fg": "#000000"
+    }
+   ],
+   null,
+   [
+    {
+     "text": "ČP Jablonec",
+     "bg": "#92d050",
+     "font": "RobotoCondensed",
+     "size": 6,
+     "fg": "#000000"
+    }
+   ],
+   null,
+   [
+    {
+     "text": "ČP Jablonec",
+     "bg": "#92d050",
+     "font": "RobotoCondensed",
+     "size": 6,
+     "fg": "#000000"
+    }
+   ],
+   null,
+   [
+    {
+     "text": "ČP Jablonec",
+     "bg": "#92d050",
+     "font": "RobotoCondensed",
+     "size": 6,
+     "fg": "#000000"
+    }
+   ],
+   null,
+   [
+    {
+     "text": "ČP Jablonec",
+     "bg": "#92d050",
+     "font": "RobotoCondensed",
+     "size": 6,
+     "fg": "#000000"
+    }
+   ],
+   null,
+   [
+    {
+     "text": "ČP Jablonec",
+     "bg": "#92d050",
+     "font": "RobotoCondensed",
+     "size": 6,
+     "fg": "#000000"
+    }
+   ],
+   [
+    {
+     "text": "ČP Jablonec",
+     "bg": "#92d050",
+     "font": "RobotoCondensed",
+     "size": 6,
+     "fg": "#000000"
+    }
+   ]
+  ],
+  [
+   null,
+   "30",
+   "31",
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   {
+    "month_text": "ČERVEN"
+   },
+   "6",
+   "7",
+   [
+    {
+     "text": "MČR",
+     "bg": "#e46c0a",
+     "font": "RobotoCondensed",
+     "size": 6,
+     "fg": "#000000"
+    }
+   ],
+   null,
+   [
+    {
+     "text": "MČR",
+     "bg": "#e46c0a",
+     "font": "RobotoCondensed",
+     "size": 6,
+     "fg": "#000000"
+    }
+   ],
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   "13",
+   "14",
+   [
+    {
+     "text": "I. L 2. kolo",
+     "bg": "#c6d9f1",
+     "font": "RobotoCondensed",
+     "size": 4,
+     "fg": "#000000"
+    },
+    {
+     "text": "EXL 2. kolo",
+     "bg": "#c6d9f1",
+     "font": "RobotoCondensed",
+     "size": 4,
+     "fg": "#000000"
+    }
+   ],
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   "20",
+   "21",
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   "27",
+   "28",
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   {
+    "month_text": "ČERVENEC"
+   },
+   "4",
+   "5",
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   "11",
+   "12",
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   "18",
+   "19",
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   "25",
+   "26",
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   {
+    "month_text": "SRPEN"
+   },
+   "1",
+   "2",
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   "8",
+   "9",
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   "15",
+   "16",
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   "22",
+   "23",
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   "29",
+   "30",
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   {
+    "month_text": "ZÁŘÍ"
+   },
+   "5",
+   "6",
+   [
+    {
+     "text": "ČP Brno",
+     "bg": "#92d050",
+     "font": "RobotoCondensed",
+     "size": 6,
+     "fg": "#000000"
+    }
+   ],
+   null,
+   [
+    {
+     "text": "ČP Brno",
+     "bg": "#92d050",
+     "font": "RobotoCondensed",
+     "size": 6,
+     "fg": "#000000"
+    }
+   ],
+   null,
+   [
+    {
+     "text": "ČP Brno",
+     "bg": "#92d050",
+     "font": "RobotoCondensed",
+     "size": 6,
+     "fg": "#000000"
+    }
+   ],
+   null,
+   [
+    {
+     "text": "ČP Brno",
+     "bg": "#92d050",
+     "font": "RobotoCondensed",
+     "size": 6,
+     "fg": "#000000"
+    }
+   ],
+   null,
+   [
+    {
+     "text": "ČP Brno",
+     "bg": "#92d050",
+     "font": "RobotoCondensed",
+     "size": 6,
+     "fg": "#000000"
+    }
+   ],
+   null,
+   [
+    {
+     "text": "ČP Brno",
+     "bg": "#92d050",
+     "font": "RobotoCondensed",
+     "size": 6,
+     "fg": "#000000"
+    }
+   ],
+   null,
+   [
+    {
+     "text": "ČP Brno",
+     "bg": "#92d050",
+     "font": "RobotoCondensedBold",
+     "size": 4,
+     "fg": "#000000"
+    },
+    {
+     "text": "ČP Brno",
+     "bg": "#92d050",
+     "font": "RobotoCondensedBold",
+     "size": 4,
+     "fg": "#000000"
+    }
+   ],
+   [
+    {
+     "text": "ČP Brno",
+     "bg": "#92d050",
+     "font": "RobotoCondensedBold",
+     "size": 4,
+     "fg": "#000000"
+    },
+    {
+     "text": "ČP Brno",
+     "bg": "#92d050",
+     "font": "RobotoCondensedBold",
+     "size": 4,
+     "fg": "#000000"
+    }
+   ]
+  ],
+  [
+   null,
+   "12",
+   "13",
+   [
+    {
+     "text": "I. L 3. kolo",
+     "bg": "#c6d9f1",
+     "font": "RobotoCondensed",
+     "size": 6,
+     "fg": "#000000"
+    }
+   ],
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   "19",
+   "20",
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   [
+    {
+     "text": "DL 3. kolo",
+     "bg": "#c6d9f1",
+     "font": "RobotoCondensed",
+     "size": 6,
+     "fg": "#000000"
+    }
+   ],
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   "26",
+   "27",
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   {
+    "month_text": "ŘÍJEN"
+   },
+   "3",
+   "4",
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   "10",
+   "11",
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   "17",
+   "18",
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   "24",
+   "25",
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   [
+    {
+     "text": "MČR dr. WU18",
+     "bg": "#e46c0a",
+     "font": "RobotoCondensed",
+     "size": 6,
+     "fg": "#000000"
+    }
+   ],
+   null,
+   [
+    {
+     "text": "MČR dr. mix U16",
+     "bg": "#e46c0a",
+     "font": "RobotoCondensed",
+     "size": 4,
+     "fg": "#000000"
+    },
+    {
+     "text": "PČR dr. U14",
+     "bg": "#e46c0a",
+     "font": "RobotoCondensed",
+     "size": 4,
+     "fg": "#000000"
+    }
+   ],
+   [
+    {
+     "text": "MČR dr. mix U16",
+     "bg": "#e46c0a",
+     "font": "RobotoCondensed",
+     "size": 4,
+     "fg": "#000000"
+    },
+    {
+     "text": "PČR dr. U14",
+     "bg": "#e46c0a",
+     "font": "RobotoCondensed",
+     "size": 4,
+     "fg": "#000000"
+    }
+   ]
+  ],
+  [
+   null,
+   "31",
+   "1",
+   null,
+   null,
+   null,
+   null,
+   [
+    {
+     "text": "MČR U21",
+     "bg": "#e46c0a",
+     "font": "RobotoCondensed",
+     "size": 6,
+     "fg": "#000000"
+    }
+   ],
+   null,
+   [
+    {
+     "text": "MČR U21",
+     "bg": "#e46c0a",
+     "font": "RobotoCondensed",
+     "size": 6,
+     "fg": "#000000"
+    }
+   ],
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   {
+    "month_text": "LISTOPAD"
+   },
+   "7",
+   "8",
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   "14",
+   "15",
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   [
+    {
+     "text": "MČR",
+     "bg": "#e46c0a",
+     "font": "RobotoCondensed",
+     "size": 4,
+     "fg": "#000000"
+    },
+    {
+     "text": "PČR",
+     "bg": "#e46c0a",
+     "font": "RobotoCondensed",
+     "size": 4,
+     "fg": "#000000"
+    }
+   ],
+   [
+    {
+     "text": "MČR",
+     "bg": "#e46c0a",
+     "font": "RobotoCondensed",
+     "size": 4,
+     "fg": "#000000"
+    },
+    {
+     "text": "PČR",
+     "bg": "#e46c0a",
+     "font": "RobotoCondensed",
+     "size": 4,
+     "fg": "#000000"
+    }
+   ]
+  ],
+  [
+   null,
+   "21",
+   "22",
+   [
+    {
+     "text": "Finále EXL",
+     "bg": "#e46c0a",
+     "font": "RobotoCondensed",
+     "size": 6,
+     "fg": "#000000"
+    }
+   ],
+   null,
+   [
+    {
+     "text": "MČR dr. žen Brno",
+     "bg": "#e46c0a",
+     "font": "RobotoCondensed",
+     "size": 6,
+     "fg": "#000000"
+    }
+   ],
+   null,
+   null,
+   null,
+   null,
+   null,
+   [
+    {
+     "text": "DL 4. kolo",
+     "bg": "#c6d9f1",
+     "font": "RobotoCondensed",
+     "size": 4,
+     "fg": "#000000"
+    },
+    {
+     "text": "Finále DL",
+     "bg": "#e46c0a",
+     "font": "RobotoCondensed",
+     "size": 4,
+     "fg": "#000000"
+    }
+   ],
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   "28",
+   "29",
+   [
+    {
+     "text": "MČR Veteránů",
+     "bg": "#e46c0a",
+     "font": "RobotoCondensed",
+     "size": 6,
+     "fg": "#000000"
+    }
+   ],
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   {
+    "month_text": "PROSINEC"
+   },
+   "5",
+   "6",
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   "12",
+   "13",
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ ]
+}

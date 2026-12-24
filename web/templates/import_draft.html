@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Kontrola importu {{ year }}{% endblock %}
+{% block main %}
+<main class="page">
+  <h1>Kontrola importu {{ year }}</h1>
+  <p class="muted">{{ rep.events }} soutěží z {{ rep.counts.values()|sum }} záznamů; {{ rep.merged_across_calendars }} z nich je ve více kalendářích. Zatím se nic neuložilo.</p>
+
+  <h2>Co by se zobrazilo</h2>
+  <table class="list" style="max-width:560px">
+    <thead><tr><th>Kalendář</th><th class="r">Soutěží</th><th class="r">Upozornění</th></tr></thead>
+    <tbody>{% for s in summary %}<tr><td>{{ s.name }}</td><td class="r num">{{ s.events }}</td><td class="r num">{{ s.warn }}</td></tr>{% endfor %}</tbody>
+  </table>
+
+  {% if rep.possible_same %}
+  <h2>Je to stejná soutěž?</h2>
+  <form method="post" action="/imports/draft/{{ did }}/aliases">
+    <input type="hidden" name="csrf" value="{{ csrf(request) }}">
+    <p class="field-hint">Podobné názvy ve stejném víkendu a se stejnými kategoriemi. Zaškrtnuté dvojice se spojí do jedné soutěže.</p>
+    <ul class="plain">
+    {% for p in rep.possible_same %}
+      <li><label class="inline"><input type="checkbox" name="alias" value="{{ p.alias['from'] }}=>{{ p.alias['to'] }}"><span>{{ p.a }} &nbsp;<b>a</b>&nbsp; {{ p.b }}</span></label></li>
+    {% endfor %}
+    </ul>
+    <p style="margin-top:12px"><button class="ghost" type="submit">Spojit vybrané a přepočítat</button></p>
+  </form>
+  {% endif %}
+  {% if aliases %}<p class="muted">Už spojeno: {% for a, b in aliases.items() %}„{{ a }}“ s „{{ b }}“{% if not loop.last %}; {% endif %}{% endfor %}.</p>{% endif %}
+
+  <h2>Hlášení</h2>
+  {% include "_report.html" %}
+
+  <h2>Uložit</h2>
+  <form method="post" action="/imports/draft/{{ did }}/commit">
+    <input type="hidden" name="csrf" value="{{ csrf(request) }}">
+    {% if existing %}
+    <div class="error" role="alert" style="max-width:none">Rok {{ year }} už obsahuje {{ existing }} soutěží. Import je nahradí.</div>
+    <label class="inline"><input type="checkbox" name="replace" value="1" required> Rozumím, nahradit {{ existing }} stávajících soutěží roku {{ year }}</label>
+    {% endif %}
+    <p style="margin-top:14px"><button type="submit">Importovat {{ rep.events }} soutěží</button> &nbsp;<a class="btn ghost" href="/imports/new">Začít znovu</a></p>
+  </form>
+</main>
+{% endblock %}

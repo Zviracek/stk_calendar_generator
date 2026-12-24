@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% block title %}{{ cals[cal] }} {{ year }}{% endblock %}
+{% block main %}
+<style>{{ grid_css|safe }}</style>
+<main class="wide">
+  <div class="strip">
+    <nav class="tabs" aria-label="Kalendář">
+      {% for k, n in cals.items() %}<a href="/c/{{ k }}/{{ year }}?{{ opts.qs() }}" {% if k == cal %}aria-current="page"{% endif %}>{{ n }}</a>{% endfor %}
+    </nav>
+    <form method="get" action="/c/{{ cal }}/{{ year }}">
+      <label class="inline" for="yr">Rok
+        <select id="yr" data-goto="/c/{{ cal }}/__Y__?{{ opts.qs() }}">
+          {% for y in years %}<option value="{{ y }}" {% if y == year %}selected{% endif %}>{{ y }}</option>{% endfor %}
+        </select>
+      </label>
+      <label class="inline"><input type="hidden" name="tentative" value="0"><input type="checkbox" name="tentative" value="1" {% if opts.tentative %}checked{% endif %} data-autosubmit>Nepotvrzené soutěže</label>
+      <label class="inline"><input type="hidden" name="pending" value="0"><input type="checkbox" name="pending" value="1" {% if opts.pending %}checked{% endif %} data-autosubmit>Série bez termínu</label>
+      <label class="inline" for="zm">Velikost
+        <select id="zm" data-zoom aria-label="Velikost kalendáře"><option value="1">100 %</option><option value="1.25">125 %</option><option value="1.5">150 %</option><option value="2">200 %</option></select></label>
+      <label class="inline" for="cr">Datum v rohu
+        <select id="cr" name="corner" data-autosubmit>
+          <option value="auto" {% if opts.corner == 'auto' %}selected{% endif %}>když je potřeba</option>
+          <option value="always" {% if opts.corner == 'always' %}selected{% endif %}>vždy</option>
+          <option value="off" {% if opts.corner == 'off' %}selected{% endif %}>nikdy</option>
+        </select>
+      </label>
+      <noscript><button type="submit">Použít</button></noscript>
+    </form>
+  </div>
+
+  {% if not has_events %}
+  <div class="empty"><h2 style="margin-top:0">V roce {{ year }} nejsou žádné soutěže</h2>
+    <p>{% if is_admin %}<a href="/imports/new">Importujte je</a> ze souborů YAML.{% else %}Správce je ještě nenahrál.{% endif %}</p></div>
+  {% else %}
+
+  {% if pending_names %}<p class="muted" style="margin:0 0 10px">Bez termínu: <b>{{ pending_names|length }}</b> ({{ pending_names|join(', ') }}). <a href="/plan?year={{ year }}">Doplnit termíny</a></p>{% endif %}
+  <details class="panel" id="warn-panel" {% if warns %}open{% endif %}>
+    <summary>Kontrola kalendáře <span class="count {% if warns %}warn{% endif %}" id="warn-count">{{ warns|length }}</span>
+      <span class="muted" style="font-weight:400"><span id="event-count">{{ event_count }}</span> soutěží v tomto kalendáři{% if infos %}, {{ infos|length }} poznámek{% endif %}</span></summary>
+    <div class="body">
+      <h3 id="warn-h" {% if not warns %}hidden{% endif %}>Upozornění</h3><ul class="plain" id="warn-list">{% for w in warns %}<li>{{ w.message }}</li>{% endfor %}</ul>
+      <p id="warn-none" style="margin-top:10px" {% if warns %}hidden{% endif %}>Žádná upozornění: nic se nepřekrývá a vše se vejde do buněk.</p>
+      <h3 id="info-h" {% if not infos %}hidden{% endif %}>Poznámky</h3><ul class="plain" id="info-list">{% for w in infos %}<li class="muted">{{ w.message }}</li>{% endfor %}</ul>
+    </div>
+  </details>
+
+  <details class="panel">
+    <summary>Export a verze</summary>
+    <div class="body">
+      <form method="get" action="/c/{{ cal }}/{{ year }}/pdf" class="row" style="margin-top:10px">
+        <input type="hidden" name="tentative" value="{{ '1' if opts.tentative else '0' }}"><input type="hidden" name="corner" value="{{ opts.corner }}"><input type="hidden" name="pending" value="{{ '1' if opts.pending else '0' }}">
+        <div><label for="vl">Označení verze</label><input id="vl" name="version" value="v1" size="12"></div>
+        <div><label for="vd">Datum v záhlaví</label><input id="vd" name="date" value="{{ today }}" size="12"></div>
+        <button type="submit">Stáhnout PDF</button>
+      </form>
+      <p class="field-hint"><a href="/c/{{ cal }}/{{ year }}/legacy.yaml">Stáhnout jako YAML pro starý generátor</a> (záloha, kdyby bylo potřeba starý nástroj).</p>
+      <p class="field-hint">Stažení nic neukládá. Chcete-li kalendář poslat dalším lidem, uložte ho jako verzi a zapněte sdílení.</p>
+      {% if is_admin %}
+      <form method="post" action="/c/{{ cal }}/{{ year }}/versions" class="row" style="margin-top:8px">
+        <input type="hidden" name="csrf" value="{{ csrf(request) }}">
+        <input type="hidden" name="tentative" value="{{ '1' if opts.tentative else '0' }}"><input type="hidden" name="corner" value="{{ opts.corner }}"><input type="hidden" name="pending" value="{{ '1' if opts.pending else '0' }}">
+        <div><label for="sl">Označení verze</label><input id="sl" name="label" placeholder="např. v0.9.5" required size="12"></div>
+        <div><label for="sd">Datum</label><input id="sd" name="date_str" value="{{ today }}" size="12"></div>
+        <button class="ghost" type="submit">Uložit jako verzi</button>
+      </form>{% endif %}
+    </div>
+  </details>
+
+  {% if is_admin %}
+  <div class="edbar" id="edbar">
+    <label class="switch"><input type="checkbox" id="ed-toggle"><span>Upravovat v kalendáři</span></label>
+    <span class="edtools" id="edtools" hidden>
+      <button type="button" class="ghost sm" id="ed-undo" disabled>Zpět</button><button type="button" class="ghost sm" id="ed-redo" disabled>Znovu</button>
+      <label class="inline" for="ed-scope">Kategorie měnit
+        <select id="ed-scope"><option value="all">ve všech kalendářích</option><option value="cal">jen v tomto kalendáři</option></select></label>
+      <span class="muted" id="ed-sel"></span>
+      <span id="ed-bulk" hidden>
+        <select id="bulk-action" aria-label="Hromadná akce"><option value="add_cat">přidat kategorii</option><option value="remove_cat">odebrat kategorii</option><option value="kind">změnit druh</option><option value="confirm">potvrdit</option><option value="delete">smazat</option></select>
+        <select id="bulk-value" aria-label="Hodnota"></select>
+        <button type="button" class="sm" id="bulk-apply">Použít na výběr</button>
+      </span>
+      <span class="muted" id="ed-status" role="status" aria-live="polite"></span>
+    </span>
+    <span class="muted edhelp" id="edhelp" hidden>Klikněte do prázdné buňky = nová soutěž (tažením přes více buněk víc kategorií). Klik na soutěž = detail. Tažení soutěže na jiný řádek = změna víkendu (Alt = kopie).</span>
+  </div>
+  <div id="editor" hidden data-csrf="{{ csrf(request) }}" data-view='{{ editor_view }}' data-kinds='{{ editor_kinds }}' data-defkind='{{ editor_defkind }}'></div>
+  {% endif %}
+  <div class="grid-wrap calwrap" role="region" aria-label="Kalendář {{ cals[cal] }} {{ year }}">
+    <div id="grid-host">{{ table|safe }}{{ pending|safe }}{{ legend|safe }}</div>
+    {% if notes %}<div class="notes">{% for n in notes %}<div style="color:{{ n.get('color','inherit') }}">{{ n.text }}</div>{% endfor %}</div>{% endif %}
+  </div>
+
+  <h2 id="verze">Uložené verze {{ cals[cal] }} {{ year }}</h2>
+  {% if versions %}
+  <table class="list">
+    <thead><tr><th>Verze</th><th>Datum</th><th class="r">Soutěží</th><th>Uložil(a)</th><th>Sdílení</th><th></th></tr></thead>
+    <tbody>
+    {% for v in versions %}
+    <tr>
+      <td><b>{{ v.label }}</b></td><td>{{ v.date_str }}</td><td class="r num">{{ v.event_count }}</td><td class="muted">{{ v.created_by }}</td>
+      <td>
+        {% if v.share_token %}
+          <div class="sharebox"><input id="sh{{ v.id }}" readonly value="{{ base_url }}/share/{{ v.share_token }}" aria-label="Odkaz ke sdílení"><button class="ghost" type="button" data-copy="sh{{ v.id }}">Kopírovat</button>
+          {% if is_admin %}<form method="post" action="/versions/{{ v.id }}/share"><input type="hidden" name="csrf" value="{{ csrf(request) }}"><input type="hidden" name="on" value="0"><button class="link" type="submit">Vypnout</button></form>{% endif %}</div>
+        {% elif is_admin %}
+          <form method="post" action="/versions/{{ v.id }}/share"><input type="hidden" name="csrf" value="{{ csrf(request) }}"><input type="hidden" name="on" value="1"><button class="ghost" type="submit">Zapnout odkaz</button></form>
+        {% else %}<span class="muted">nesdíleno</span>{% endif %}
+      </td>
+      <td class="r"><a href="/versions/{{ v.id }}.pdf">PDF</a></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="muted">Zatím žádná uložená verze.</p>{% endif %}
+  {% endif %}
+</main>
+{% if is_admin %}
+<aside id="drawer" class="drawer" hidden aria-label="Podrobnosti soutěže"></aside>
+<div id="addpop" class="pop" hidden role="dialog" aria-label="Nová soutěž"></div>
+<div id="ed-toast" class="toast" hidden role="status" aria-live="polite"></div>
+<script src="/static/editor.js" defer></script>
+{% endif %}
+{% endblock %}

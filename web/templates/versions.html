@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Verze{% endblock %}
+{% block main %}
+<main class="page" style="max-width:1200px">
+  <h1>Uložené verze</h1>
+  <p class="muted">Přesně ta PDF a stránky, které se vygenerovaly při uložení. Odkaz ke sdílení otevře kalendář komukoli, kdo ho zná, bez přihlášení.</p>
+  {% if versions %}
+  <table class="list">
+    <thead><tr><th>Kalendář</th><th>Verze</th><th>Datum</th><th class="r">Soutěží</th><th class="r">Upozornění</th><th>Sdílení</th><th></th></tr></thead>
+    <tbody>
+    {% for v in versions %}
+    <tr>
+      <td><a href="/c/{{ v.calendar_key }}/{{ v.year }}">{{ cals.get(v.calendar_key, v.calendar_key) }} {{ v.year }}</a></td>
+      <td><b>{{ v.label }}</b></td><td>{{ v.date_str }}</td><td class="r num">{{ v.event_count }}</td><td class="r num">{{ v.warning_count }}</td>
+      <td>{% if v.share_token %}<div class="sharebox"><input id="s{{ v.id }}" readonly value="{{ base_url }}/share/{{ v.share_token }}" aria-label="Odkaz ke sdílení"><button class="ghost" type="button" data-copy="s{{ v.id }}">Kopírovat</button>
+          {% if is_admin %}<form method="post" action="/versions/{{ v.id }}/share"><input type="hidden" name="csrf" value="{{ csrf(request) }}"><input type="hidden" name="on" value="0"><button class="link" type="submit">Vypnout</button></form>{% endif %}</div>
+          {% elif is_admin %}<form method="post" action="/versions/{{ v.id }}/share"><input type="hidden" name="csrf" value="{{ csrf(request) }}"><input type="hidden" name="on" value="1"><button class="ghost" type="submit">Zapnout odkaz</button></form>{% else %}<span class="muted">nesdíleno</span>{% endif %}</td>
+      <td class="r" style="white-space:nowrap"><a href="/versions/{{ v.id }}.pdf">PDF</a>
+        {% if is_admin %}<form method="post" action="/versions/{{ v.id }}/delete" style="display:inline"><input type="hidden" name="csrf" value="{{ csrf(request) }}"><button class="link" type="submit" data-confirm="Smazat verzi {{ v.label }}? Případný odkaz ke sdílení přestane fungovat.">&nbsp;Smazat</button></form>{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<div class="empty"><h2 style="margin-top:0">Zatím žádné uložené verze</h2><p>Otevřete kalendář, rozbalte Export a verze a uložte aktuální stav.</p></div>{% endif %}
+</main>
+{% endblock %}

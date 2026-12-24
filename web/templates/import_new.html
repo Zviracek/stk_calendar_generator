@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Nový import{% endblock %}
+{% block main %}
+<main class="page">
+  <h1>Nový import</h1>
+  <p class="muted">Nahrajte jeden až tři soubory YAML. Nic se neuloží, dokud výsledek nezkontrolujete a nepotvrdíte.</p>
+  {% if error %}<div class="error" role="alert">{{ error }}</div>{% endif %}
+  <form method="post" action="/imports/check" enctype="multipart/form-data">
+    <input type="hidden" name="csrf" value="{{ csrf(request) }}">
+    <label for="year">Rok sezóny</label>
+    <input id="year" name="year" type="number" min="2000" max="2100" value="{{ year }}" required style="width:110px">
+    <p class="field-hint">Záznamy s datem z jiného roku se nenaimportují a objeví se v hlášení.</p>
+    {% for k, n in cals.items() %}
+      <label for="f_{{ k }}">Soubor kalendáře {{ n }}</label>
+      <input id="f_{{ k }}" name="{{ k }}" type="file" accept=".yaml,.yml,text/yaml">
+    {% endfor %}
+    <label class="inline" style="margin-top:18px"><input type="checkbox" name="convert_dates" value="1" checked> Převést data z názvů (např. „Tábor (6. – 8. 2.)“) na skutečné datum od–do</label>
+    <label for="al">Potvrzené shody názvů <span class="muted" style="font-weight:400">(nepovinné)</span></label>
+    <textarea id="al" name="aliases" rows="3" cols="60" placeholder="PO nadějí Prostějov => Pohár nadějí Olomouc"></textarea>
+    <p class="field-hint">Jedna dvojice na řádek: název z jednoho souboru => název z druhého. Možné shody vám nabídne i kontrola.</p>
+    <p style="margin-top:20px"><button type="submit">Zkontrolovat import</button> &nbsp;<a class="btn ghost" href="/imports">Zrušit</a></p>
+  </form>
+</main>
+{% endblock %}

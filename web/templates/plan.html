@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Plánování {{ year }}{% endblock %}
+{% block main %}
+<main class="page" style="max-width:1180px">
+  <div class="row" style="justify-content:space-between;align-items:center">
+    <h1>Plánování {{ year }}</h1>
+    <form method="get" class="row"><label class="inline" for="y">Sezóna
+      <select id="y" name="year" data-autosubmit>{% for y in years %}<option value="{{ y }}" {% if y == year %}selected{% endif %}>{{ y }}</option>{% endfor %}</select></label></form>
+  </div>
+  <p class="muted">Co ještě čeká na termín a co je jen odhad. Termíny převzaté z minulé sezóny jsou nepotvrzené (šedé), dokud je nepotvrdíte.</p>
+  {% if is_admin %}<p><a class="btn ghost" href="/rollover?src={{ year - 1 }}&dst={{ year }}">Převzít další soutěže z {{ year - 1 }}</a>
+    <a class="btn ghost" href="/events/new?year={{ year }}">Nová soutěž</a></p>{% endif %}
+
+  <h2>Bez termínu <span class="count {% if unsched %}warn{% endif %}">{{ unsched|length }}</span></h2>
+  {% if unsched %}
+  <p class="field-hint">V kalendářích se objeví jako poznámka „Termín bude upřesněn“. Zadejte datum, až ho federace zveřejní. Prázdné řádky se nezmění.</p>
+  <form method="post" action="/plan/schedule">
+    <input type="hidden" name="csrf" value="{{ csrf(request) }}"><input type="hidden" name="year" value="{{ year }}">
+    <table class="list">
+      <thead><tr><th>Soutěž</th><th>Druh</th><th>Kategorie</th><th>Loni</th><th>Termín</th><th>Stav</th></tr></thead>
+      <tbody>
+      {% for e in unsched %}{% set ly = last.get(e.carried_from_id) %}
+        <tr>
+          <td><a href="/events/{{ e.id }}">{{ e.name }}</a><input type="hidden" name="ids" value="{{ e.id }}"></td>
+          <td>{{ kind_label(e.kind) }}</td>
+          <td><div class="chips">{% for c in e.cats %}<span class="chip">{{ c }}</span>{% endfor %}</div></td>
+          <td class="num muted" style="white-space:nowrap">{{ ly|czwd if ly else '–' }}</td>
+          <td>{% if is_admin %}<input type="date" id="d{{ e.id }}" name="date_{{ e.id }}" min="{{ year }}-01-01" max="{{ year }}-12-31">{% else %}<span class="muted">–</span>{% endif %}</td>
+          <td>{% if is_admin %}<select name="status_{{ e.id }}"><option value="confirmed">potvrzeno</option><option value="tentative">nepotvrzeno</option></select>{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% if is_admin %}<div class="stickybar"><button type="submit">Uložit zadané termíny</button></div>{% endif %}
+  </form>
+  {% else %}<p class="muted">Nic nečeká na termín.</p>{% endif %}
+
+  <h2>K potvrzení <span class="count">{{ tent|length }}</span></h2>
+  {% if tent %}
+  <p class="field-hint">Odhady podle minulého roku. Posuňte termín, který se liší, a potvrďte hotové.</p>
+  <form method="post" action="/plan/confirm">
+    <input type="hidden" name="csrf" value="{{ csrf(request) }}"><input type="hidden" name="year" value="{{ year }}">
+    <table class="list">
+      <thead><tr>{% if is_admin %}<th><input type="checkbox" data-checkall="conf" aria-label="Vybrat vše"></th>{% endif %}<th>Soutěž</th><th>Kategorie</th><th>Loni</th><th>Letos</th></tr></thead>
+      <tbody>
+      {% for e in tent %}{% set ly = last.get(e.carried_from_id) %}
+        <tr>
+          {% if is_admin %}<td><input type="checkbox" name="confirm" value="{{ e.id }}" data-group="conf" aria-label="Potvrdit {{ e.name }}"></td>{% endif %}
+          <td><a href="/events/{{ e.id }}">{{ e.name }}</a><input type="hidden" name="ids" value="{{ e.id }}"><input type="hidden" name="orig_{{ e.id }}" value="{{ e.date|iso }}"></td>
+          <td><div class="chips">{% for c in e.cats %}<span class="chip">{{ c }}</span>{% endfor %}</div></td>
+          <td class="num muted" style="white-space:nowrap">{{ ly|czwd if ly else '–' }}</td>
+          <td style="white-space:nowrap">{% if is_admin %}<span class="stepper"><input type="date" id="d{{ e.id }}" name="date_{{ e.id }}" value="{{ e.date|iso }}" min="{{ year }}-01-01" max="{{ year }}-12-31">
+              <button type="button" class="ghost" data-step="-7" data-target="d{{ e.id }}" aria-label="o týden dříve">−1 t.</button><button type="button" class="ghost" data-step="7" data-target="d{{ e.id }}" aria-label="o týden později">+1 t.</button></span>
+              {% else %}<span class="num">{{ e.date|czwd }}</span>{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% if is_admin %}<div class="stickybar"><button type="submit" name="action" value="confirm">Potvrdit vybrané</button><button class="ghost" type="submit" name="action" value="save">Uložit změněná data</button>
+      <span class="muted">Potvrzením soutěž ztratí šedou barvu.</span></div>{% endif %}
+  </form>
+  {% else %}<p class="muted">Žádné nepotvrzené soutěže.</p>{% endif %}
+</main>
+{% endblock %}

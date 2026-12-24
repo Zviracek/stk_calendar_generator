@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Nová soutěž' if mode == 'new' else 'Upravit ' ~ ev.name }}{% endblock %}
+{% block main %}
+{% set v = values %}
+<main class="page">
+  {% if mode == 'edit' %}<p><a href="/events/{{ ev.id }}">← {{ ev.name }}</a></p>{% else %}<p><a href="/events?year={{ year }}">← Soutěže {{ year }}</a></p>{% endif %}
+  <h1>{{ 'Nová soutěž' if mode == 'new' else 'Upravit soutěž' }}</h1>
+  {% if error %}<div class="error" role="alert">{{ error }}</div>{% endif %}
+  <form method="post" action="{{ '/events/new' if mode == 'new' else '/events/%d/edit' % ev.id }}">
+    <input type="hidden" name="csrf" value="{{ csrf(request) }}">
+
+    <fieldset><legend>Základ</legend>
+      <label for="name">Název</label>
+      <input id="name" name="name" value="{{ v.name }}" required maxlength="300" style="width:100%;max-width:560px" autofocus>
+      <div class="rowline">
+        <div><label for="kind">Druh soutěže</label>
+          <select id="kind" name="kind">{% for k, n in kinds.items() %}<option value="{{ k }}" {% if v.kind == k %}selected{% endif %}>{{ n }}</option>{% endfor %}</select></div>
+        <div><label for="status">Stav</label>
+          <select id="status" name="status">{% for k, n in statuses %}<option value="{{ k }}" {% if v.status == k %}selected{% endif %}>{{ n }}</option>{% endfor %}</select></div>
+      </div>
+      <p class="field-hint">Nepotvrzené soutěže jsou v kalendářích šedé. U soutěže „bez termínu“ se v kalendářích objeví jen poznámka „Termín bude upřesněn“.</p>
+    </fieldset>
+
+    <fieldset><legend>Termín</legend>
+      <div class="rowline">
+        <div><label for="date">Začátek</label>
+          <span class="stepper"><input id="date" type="date" name="date" value="{{ v.date }}">
+            <button type="button" class="ghost" data-step="-7" data-target="date" aria-label="o týden dříve">−1 týden</button><button type="button" class="ghost" data-step="7" data-target="date" aria-label="o týden později">+1 týden</button></span></div>
+        <div><label for="end_date">Konec <span class="muted" style="font-weight:400">(vícedenní akce)</span></label><input id="end_date" type="date" name="end_date" value="{{ v.end_date }}"></div>
+        <div><label for="season">Sezóna <span class="muted" style="font-weight:400">(jen bez termínu)</span></label><input id="season" type="number" name="season" min="2000" max="2100" value="{{ v.season }}" style="width:100px"></div>
+      </div>
+      <label class="inline" style="margin-top:12px"><input type="checkbox" name="show_date" value="1" {% if v.show_date %}checked{% endif %}> Vždy vypsat datum v rohu buňky (i když je sobota)</label>
+    </fieldset>
+
+    <fieldset><legend>Kategorie</legend>
+      {% for label, cs in cats_layout %}
+      <div class="muted" style="font-size:14px">{{ label }}</div>
+      <div class="catrow">{% for c in cs %}<label><input type="checkbox" name="cats" value="{{ c }}" {% if c in v.cats %}checked{% endif %}><span>{{ c }}</span></label>{% endfor %}</div>
+      {% endfor %}
+    </fieldset>
+
+    <fieldset><legend>Štítky a poznámka</legend>
+      <label for="tags">Štítky <span class="muted" style="font-weight:400">(oddělte čárkou)</span></label>
+      <input id="tags" name="tags" value="{{ v.tags }}" list="taglist" style="width:100%;max-width:360px">
+      <datalist id="taglist">{% for t in tag_options %}<option value="{{ t }}">{% endfor %}</datalist>
+      <p class="field-hint">Body = bodovaný turnaj (tučně ve sloupcích U14). Open = otevřená účast (červeně v kalendáři ČSJU).</p>
+      <label for="note">Poznámka <span class="muted" style="font-weight:400">(jen pro vás, v kalendáři se netiskne)</span></label>
+      <textarea id="note" name="note" rows="2" style="width:100%;max-width:560px">{{ v.note }}</textarea>
+    </fieldset>
+
+    <fieldset><legend>V kalendářích</legend>
+      <p class="field-hint" style="margin-top:0">Výchozí zobrazení určuje druh soutěže. Tady můžete u jednotlivého kalendáře soutěž skrýt nebo zobrazit v jiném stylu.</p>
+      <div class="calsel">
+      {% for k, n in cals.items() %}{% set spec = specs[k] %}
+        <label for="cal_{{ k }}" style="margin:0">{{ n }}</label>
+        <div>
+          <select id="cal_{{ k }}" name="cal_{{ k }}">
+            <option value="default" {% if choices[k] == 'default' %}selected{% endif %}>podle druhu (výchozí)</option>
+            <option value="hide" {% if choices[k] == 'hide' %}selected{% endif %}>skrýt</option>
+            {% for st in spec.styles %}{% if st.key != spec.tentative_key %}<option value="style:{{ st.key }}" {% if choices[k] == 'style:' ~ st.key %}selected{% endif %}>zobrazit: {{ st.label }}</option>{% endif %}{% endfor %}
+            {% if choices[k] == 'keep' %}<option value="keep" selected>vlastní nastavení (beze změny)</option>{% endif %}
+          </select>
+          {% if spec.has_levels() %}<select name="level_{{ k }}" aria-label="Sloupec v kalendáři {{ n }}"><option value="domestic" {% if levels[k] == 'domestic' %}selected{% endif %}>sloupec ČSJU</option><option value="european" {% if levels[k] == 'european' %}selected{% endif %}>sloupec IJF/EJU</option></select>{% endif %}
+        </div>
+      {% endfor %}
+      </div>
+    </fieldset>
+
+    <fieldset><legend>Série</legend>
+      <label for="series_id">Patří k sérii</label>
+      <select id="series_id" name="series_id"><option value="">{{ 'nová série (podle názvu)' if mode == 'new' else '—' }}</option>
+        {% for s in series %}<option value="{{ s.id }}" {% if v.series_id|string == s.id|string %}selected{% endif %}>{{ s.name }} ({{ kind_label(s.kind) }})</option>{% endfor %}</select>
+      <p class="field-hint">Série je opakující se soutěž. Podle ní se navrhuje termín příští sezóny.</p>
+    </fieldset>
+
+    <p style="margin-top:24px"><button type="submit">Uložit</button> &nbsp;<a class="btn ghost" href="{{ '/events?year=%s' % year if mode == 'new' else '/events/%d' % ev.id }}">Zrušit</a></p>
+  </form>
+</main>
+{% endblock %}
