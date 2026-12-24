@@ -8,24 +8,26 @@ from typing import Optional
 from sqlalchemy import case, delete, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
-from core.importer import ImportResult
 from core.model import CalendarSpec, Event, Part
-from core.presets import CALENDAR_NAMES, CALENDAR_ORDER, load_calendar
+from core.presets import ACCENTS, ALL_CATS, CALENDAR_NAMES, CALENDAR_ORDER, KINDS, load_calendar
 from core.spec_io import spec_from_dict, spec_to_dict
-from .models import (CalendarRow, EventRow, ImportDraft, ImportRow, PlacementRow, User, VersionRow)
+from .models import CalendarRow, EventRow, ImportDraft, KindRow, SeriesRow, User, VersionRow
 
 
 # ------------------------------------------------------------------ calendars
 def seed_calendars(s: Session, reset: bool = False) -> list:
-    """Create the 3 calendars from the legacy configs if missing (idempotent). reset=True overwrites."""
+    """Create the 3 calendars (from the legacy configs) and the competition types if missing (idempotent). reset=True overwrites."""
     created = []
+    for pos, (key, (label, color)) in enumerate(KINDS.items()):
+        if s.get(KindRow, key) is None:
+            s.add(KindRow(key=key, label=label, color=color, position=pos, builtin=True))
     for pos, key in enumerate(CALENDAR_ORDER):
         row = s.get(CalendarRow, key)
         if row is not None and not reset:
             continue
         spec = load_calendar(key)
         if row is None:
-            row = CalendarRow(key=key)
+            row = CalendarRow(key=key, builtin=True, accent=ACCENTS[key])
             s.add(row)
             created.append(key)
         row.title, row.short_name, row.position, row.config = spec.title, CALENDAR_NAMES[key], pos, spec_to_dict(spec)
@@ -42,12 +44,21 @@ def calendar_names(s: Session) -> dict:
     return {r.key: r.short_name for r in s.execute(select(CalendarRow).order_by(CalendarRow.position)).scalars()}
 
 
+def load_kinds(s: Session) -> dict:
+    """{key: KindRow} in display order."""
+    return {r.key: r for r in s.execute(select(KindRow).order_by(KindRow.position, KindRow.label)).scalars()}
+
+
+def known_cats(specs: dict) -> set:
+    return set(ALL_CATS) | {c for sp in specs.values() for col in sp.columns for c in col.cats}
+
+
 # ------------------------------------------------------------------ events
 def _to_core(r: EventRow) -> Event:
     ev = Event(id=r.id, name=r.name, date=r.date, end=r.end_date, cats=tuple(r.cats), kind=r.kind,
                tags=tuple(r.tags or ()), status=r.status, order=r.sort_order, order_by_cal=dict(r.order_by_cal or {}),
                group=r.grp, legacy_name=r.legacy_name, show_date=r.show_date, note=r.note,
-               series_id=r.series_id, carried_from_id=r.carried_from_id)
+               series_id=r.series_id, carried_from_id=r.carried_from_id, season=r.season, skipped=tuple(r.skipped_seasons or ()))
     for p in r.placements:
         ev.placements.setdefault(p.calendar_key, []).append(Part(
             cats=None if p.cats is None else tuple(p.cats), style=p.style, level=p.level,
@@ -81,32 +92,6 @@ def count_events(s: Session, year: int) -> int:
     return s.execute(select(func.count(EventRow.id)).where(EventRow.season == year)).scalar_one()
 
 
-def save_import(s: Session, result: ImportResult, *, created_by: str, options: dict, replace: bool) -> ImportRow:
-    """Write an ImportResult. If replace: first delete all events dated in that year (placements cascade)."""
-    year = result.year
-    replaced = 0
-    if replace:
-        replaced = count_events(s, year)
-        s.execute(delete(EventRow).where(EventRow.season == year))
-    imp = ImportRow(year=year, created_by=created_by, options=options, report=result.report,
-                    events_created=len(result.events), replaced_events=replaced)
-    s.add(imp)
-    s.flush()
-    for ev in result.events:
-        row = EventRow(name=ev.name, date=ev.date, end_date=ev.end, season=ev.date.year, status=ev.status, kind=ev.kind, cats=list(ev.cats),
-                       tags=list(ev.tags), sort_order=ev.order, order_by_cal=ev.order_by_cal, grp=ev.group,
-                       legacy_name=ev.legacy_name, show_date=ev.show_date, note=ev.note, import_id=imp.id)
-        for cal, parts in ev.placements.items():
-            for i, p in enumerate(parts):
-                row.placements.append(PlacementRow(
-                    calendar_key=cal, seq=i, visible=p.visible, cats=None if p.cats is None else list(p.cats),
-                    style=p.style, level=p.level, tags=None if p.tags is None else list(p.tags), name=p.name))
-        s.add(row)
-    s.flush()
-    ensure_series(s)
-    return imp
-
-
 # ------------------------------------------------------------------ import drafts
 def create_draft(s: Session, payload: dict, created_by: str) -> str:
     import uuid
@@ -126,7 +111,7 @@ def get_draft(s: Session, did: str) -> Optional[ImportDraft]:
 def list_versions(s: Session, calendar_key: str = None, year: int = None) -> list:
     q = select(VersionRow.id, VersionRow.calendar_key, VersionRow.year, VersionRow.label, VersionRow.date_str,
                VersionRow.created_at, VersionRow.created_by, VersionRow.event_count, VersionRow.warning_count,
-               VersionRow.share_token, VersionRow.options).order_by(VersionRow.created_at.desc())
+               VersionRow.share_token, VersionRow.options, VersionRow.changes).order_by(VersionRow.created_at.desc())
     if calendar_key:
         q = q.where(VersionRow.calendar_key == calendar_key)
     if year:
@@ -149,41 +134,6 @@ def get_user(s: Session, username: str) -> Optional[User]:
 
 
 # ------------------------------------------------------------------ series
-def _default_rule(kind, cats):
-    from core.recurrence import default_rule
-    return default_rule(kind, cats)
-
-
-def ensure_series(s: Session) -> int:
-    """Give every dated event without a series one (matching it to last season's occurrence). Idempotent."""
-    from core.series import assign_series
-    from .models import SeriesRow
-    rows = s.execute(select(EventRow).where(EventRow.date.is_not(None)).options(selectinload(EventRow.placements))).scalars().all()
-    if not any(r.series_id is None for r in rows):
-        return 0
-    by_year: dict = {}
-    for r in rows:
-        by_year.setdefault(r.date.year, []).append(_to_core(r))
-    known = {r.id: r.series_id for r in rows if r.series_id is not None}
-    assign = assign_series(by_year, known)
-    tokens: dict = {}
-    for eid, ref in assign.items():
-        if isinstance(ref, str):
-            tokens.setdefault(ref, []).append(eid)
-    by_id = {r.id: r for r in rows}
-    made = {}
-    for tok, ids in tokens.items():
-        latest = max((by_id[i] for i in ids), key=lambda r: (r.date, r.id))
-        sr = SeriesRow(name=latest.name, kind=latest.kind, cats=list(latest.cats), rule=_default_rule(latest.kind, latest.cats), params={}, active=True)
-        s.add(sr)
-        made[tok] = sr
-    s.flush()
-    for eid, ref in assign.items():
-        by_id[eid].series_id = made[ref].id if isinstance(ref, str) else ref
-    s.flush()
-    return len(made)
-
-
 def list_series(s: Session) -> list:
     """[{row, events:{year:[(date, name)]}}] ordered by kind then name."""
     from .models import SeriesRow

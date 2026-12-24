@@ -9,7 +9,7 @@ from core.layout import build_grid
 from core.model import Part
 from core.presets import load_all
 from core.rollover import Pick
-from db import ops, repo, session as dbs
+from db import grouping, imports, ops, repo, session as dbs
 from db.models import ChangeLog, EventRow, SeriesRow
 
 d = dt.date
@@ -29,19 +29,19 @@ def seeded(db):
     specs = load_all()
     with dbs.session_scope() as s:
         for year, src, al in ((2025, SRC25, None), (2026, SRC26, ALIASES_2026)):
-            repo.save_import(s, import_season(year, src, specs, aliases=al), created_by="t", options={}, replace=False)
+            imports.save_import(s, import_season(year, src, specs, aliases=al), created_by="t", options={}, replace=False)
     return db
 
 
 # ------------------------------------------------------------------ series linking after import
-def test_import_links_every_event_to_a_series_across_seasons(seeded):
+def test_import_groups_what_clearly_recurs_and_leaves_the_rest_alone(seeded):
     with dbs.session_scope() as s:
-        assert s.query(EventRow).filter(EventRow.series_id.is_(None)).count() == 0
-        n_series = s.query(SeriesRow).count()
-        assert 70 <= n_series <= 80                                                    # 132 events -> ~77 series
+        assert s.query(SeriesRow).count() == 45                                        # the clear matches between 2025 and 2026
+        left = s.query(EventRow).filter(EventRow.series_id.is_(None)).count()
+        assert left == grouping.ungrouped_count(s) == 36                               # one-off and uncertain ones wait for the user
+        assert all(s.query(EventRow).filter_by(series_id=r.id).count() > 1 for r in s.query(SeriesRow))
         kl = s.query(EventRow).filter(EventRow.name == "KL ML", EventRow.season == 2026).all()
         assert len(kl) == 2 and kl[0].series_id == kl[1].series_id
-        assert repo.ensure_series(s) == 0                                              # idempotent
         rules = {r.kind: r.rule for r in s.query(SeriesRow).all()}
         assert rules["MCR"] == "manual" and rules["PK"] == "nearest_weekday"
 
@@ -157,8 +157,7 @@ def test_carried_events_keep_series_placements_and_stack_order(seeded):
 def test_retire_stops_a_series_from_being_offered_and_undo_restores_everything(seeded):
     with dbs.session_scope() as s:
         info = ops.rollover_rows(s, 2026, 2027)
-        gone = info["rows"][0]
-        keep = next(r for r in info["rows"] if not r.manual)
+        gone, keep = [r for r in info["rows"] if not r.manual and r.source.series_id][:2]
         res = ops.commit_rollover(s, "a", 2026, 2027, [Pick(gone.source.id, retire=True), Pick(keep.source.id, keep.proposed)])
         assert res["created"] == 1 and res["retired"] == 1
     with dbs.session_scope() as s:
@@ -251,7 +250,9 @@ def test_upgrade_from_1_0_0_keeps_data_and_the_app_works(pg_url, tmp_path):
             assert c.execute(sa.text("select season from events order by id")).scalars().all() == [2026, 2027]
         dbs.reset(url)
         with dbs.session_scope() as s:
-            assert repo.ensure_series(s) == 1                                           # existing events get their series, matched across years
+            plan = grouping.proposals(s)["plan"]                                        # existing events are proposed as one series
+            assert len(plan.groups) == 1 and plan.groups[0].sure and not plan.alone
+            grouping.regroup(s, "a", new_groups=[[e.id for e in plan.groups[0].events]])
             assert len({r.series_id for r in s.query(EventRow).all()}) == 1
             assert [x["year"] for x in repo.season_overview(s)] == [2027, 2026]
     finally:

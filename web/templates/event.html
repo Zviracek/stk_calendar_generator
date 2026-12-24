@@ -18,9 +18,10 @@
       {% if ev.legacy_name and ev.legacy_name != ev.name %}<tr><th>Původní název</th><td>{{ ev.legacy_name }}</td></tr>{% endif %}
     </tbody>
   </table>
+  {% if not series %}<h2>Série</h2><p class="muted">Soutěž zatím není v žádné sérii.{% if is_admin %} <a href="/series/check">Zkontrolovat série</a>{% endif %}</p>{% endif %}
   {% if series %}
   <h2>Série</h2>
-  <p><b>{{ series.name }}</b>, pravidlo pro příští sezónu: <span class="tag">{{ RULE_LABELS[series.rule] }}</span> {% if is_admin %}<a href="/series?q={{ series.name|urlencode }}">změnit</a>{% endif %}</p>
+  <p><a href="/series/{{ series.id }}"><b>{{ series.name }}</b></a>, pravidlo pro příští sezónu: <span class="tag">{{ RULE_LABELS[series.rule] }}</span> {% if is_admin %}<a href="/series?q={{ series.name|urlencode }}">změnit</a>{% endif %}</p>
   <p class="num">{% for h in hist %}<a href="/events/{{ h.id }}" style="margin-right:12px">{{ h.date|cz if h.date else 'bez termínu (' ~ h.season ~ ')' }}</a>{% endfor %}</p>
   {% endif %}
   <h2>Jak se zobrazí v kalendářích</h2>

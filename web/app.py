@@ -14,13 +14,13 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy import text
 from starlette.middleware.sessions import SessionMiddleware
 
-from core import importer
 from core.html import CSS as GRID_CSS, render_legend, render_pending, render_table
 from core.importer import import_season, report_markdown
 from core.model import TENTATIVE, effective_parts
+from core.sample import sample_yaml
+from core.versions import compare, snapshot
 from core.editing import default_kind
-from core.presets import KIND_LABELS
-from db import repo
+from db import imports as db_imports, repo
 from db.auth import verify_password
 from core.recurrence import RULE_LABELS
 from db.models import CalendarRow, EventRow, ImportRow, SeriesRow, VersionRow
@@ -30,8 +30,9 @@ from .config import ROOT, Settings
 from .security import LoginRequired, Throttle, admin_user, csrf_token, current_user, safe_next, verify_csrf
 
 CS_MONTHS = ["", "ledna", "února", "března", "dubna", "května", "června", "července", "srpna", "září", "října", "listopadu", "prosince"]
+CS_MONTH_NAMES = ["", "Leden", "Únor", "Březen", "Duben", "Květen", "Červen", "Červenec", "Srpen", "Září", "Říjen", "Listopad", "Prosinec"]
 CS_WD = ["po", "út", "st", "čt", "pá", "so", "ne"]
-STATUS_LABEL = {"confirmed": "potvrzeno", "tentative": "nepotvrzeno", "cancelled": "zrušeno"}
+STATUS_LABEL = {"confirmed": "potvrzeno", "tentative": "nepotvrzeno", "cancelled": "zrušeno", "unscheduled": "bez termínu"}
 MAX_UPLOAD = 1_000_000
 
 
@@ -51,8 +52,7 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
     app.mount("/static", StaticFiles(directory=os.path.join(os.path.dirname(__file__), "static")), name="static")
     templates = Jinja2Templates(directory=os.path.join(os.path.dirname(__file__), "templates"))
     env = templates.env
-    env.globals.update(csrf=csrf_token, version=st.version, kind_label=lambda k: KIND_LABELS.get(k, k),
-                       status_label=lambda s: STATUS_LABEL.get(s, s))
+    env.globals.update(csrf=csrf_token, version=st.version, status_label=lambda s: STATUS_LABEL.get(s, s))
     env.filters["cz"] = cz_date
     env.filters["czwd"] = lambda d: cz_date(d, True)
     env.filters["iso"] = lambda d: d.isoformat() if d else ""
@@ -64,16 +64,21 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
         ctx.setdefault("is_admin", bool(request.session.get("is_admin")))
         ctx["flash"] = request.session.pop("flash", None)
         ctx["path"] = request.url.path
+        db = getattr(request.state, "db", None)
+        kinds = repo.load_kinds(db) if db is not None else {}
+        ctx["kind_label"] = lambda k: kinds[k].label if k in kinds else k
+        ctx["kind_color"] = lambda k: kinds[k].color if k in kinds else "#cccccc"
         return templates.TemplateResponse(request, name, ctx, status_code=status)
 
     def flash(request: Request, msg: str, level: str = "ok"):
         request.session["flash"] = {"msg": msg, "level": level}
 
-    def get_db():
-        db = new_session()
+    def get_db(request: Request):
+        db = request.state.db = new_session()
         try:
             yield db
         finally:
+            request.state.db = None
             db.close()
 
     # ---------------------------------------------------------------- middleware / errors
@@ -100,6 +105,7 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
             return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
         if request.url.path.startswith("/api/"):
             return JSONResponse({"ok": False, "error": str(exc.detail)}, status_code=exc.status_code)
+        request.state.db = None                              # the page needs no data, and the session may be broken
         return render(request, "error.html", {"code": exc.status_code, "message": exc.detail}, exc.status_code)
 
     # ---------------------------------------------------------------- health + auth
@@ -157,23 +163,23 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
 
     @app.get("/c/{cal}/{year}", response_class=HTMLResponse)
     def calendar_view(request: Request, cal: str, year: int, u=Depends(current_user), db=Depends(get_db)):
-        opts = S.Options.from_query(request.query_params)
+        opts = S.Options.from_query(request.query_params, repo.load_specs(db).get(cal))
         spec, grid, events = S.build(db, cal, year, opts)
         if spec is None:
             raise HTTPException(404, "Takový kalendář neexistuje.")
         warns = [w for w in grid.warnings if w.severity == "warn"]
         infos = [w for w in grid.warnings if w.severity == "info"]
         return render(request, "calendar.html", {
-            "cal": cal, "year": year, "cals": repo.calendar_names(db), "years": sorted(set(_years(db)) | {year}, reverse=True),
+            "cal": cal, "year": year, "accent": db.get(CalendarRow, cal).accent, "cals": repo.calendar_names(db), "years": sorted(set(_years(db)) | {year}, reverse=True),
             "spec": spec, "grid_css": GRID_CSS, "table": render_table(grid, editable=bool(request.session.get("is_admin"))), "pending": render_pending(grid), "legend": render_legend(grid), "warns": warns, "infos": infos,
             "notes": spec.notes, "opts": opts, "event_count": S.shown_event_count(grid), "has_events": bool(events), "pending_names": S.pending_names(events, spec),
-            "editor_view": json.dumps({"cal": cal, "year": year, **opts.dict()}), "editor_kinds": json.dumps(KIND_LABELS, ensure_ascii=False),
-            "editor_defkind": json.dumps({"": default_kind(cal, None), "domestic": default_kind(cal, "domestic"), "european": default_kind(cal, "european")}),
+            "editor_view": json.dumps({"cal": cal, "year": year, **opts.dict()}), "editor_kinds": json.dumps({k: r.label for k, r in repo.load_kinds(db).items()}, ensure_ascii=False),
+            "editor_defkind": json.dumps({"": default_kind(spec), "domestic": default_kind(spec, "domestic"), "european": default_kind(spec, "european")}),
             "versions": repo.list_versions(db, cal, year), "today": S.today_cz(), "base_url": st.base_url or str(request.base_url).rstrip("/")})
 
     @app.get("/c/{cal}/{year}/pdf")
     def calendar_pdf(request: Request, cal: str, year: int, version: str = "", date: str = "", u=Depends(current_user), db=Depends(get_db)):
-        opts = S.Options.from_query(request.query_params)
+        opts = S.Options.from_query(request.query_params, repo.load_specs(db).get(cal))
         spec, grid, _ = S.build(db, cal, year, opts)
         if spec is None:
             raise HTTPException(404, "Takový kalendář neexistuje.")
@@ -199,12 +205,17 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
                        u=Depends(admin_user), db=Depends(get_db)):
         verify_csrf(request, csrf)
         opts = S.Options(tentative=tentative != "0", corner=corner if corner in ("off", "auto", "always") else "auto", pending=pending != "0")
-        spec, grid, _ = S.build(db, cal, year, opts)
+        spec, grid, events = S.build(db, cal, year, opts)
         if spec is None:
             raise HTTPException(404, "Takový kalendář neexistuje.")
+        snap = snapshot(grid, events, opts.dict())
+        prev = db.query(VersionRow).filter_by(calendar_key=cal, year=year).order_by(VersionRow.created_at.desc(), VersionRow.id.desc()).first()
+        changes = None                                       # the first version has nothing to compare with
+        if prev is not None:
+            changes = compare(prev.snapshot, snap, prev.label) if prev.snapshot else {"against": prev.label, "lines": None}
         label, date_str = (label.strip() or "v1")[:60], (date_str.strip() or S.today_cz())[:20]
         db.add(VersionRow(calendar_key=cal, year=year, label=label, date_str=date_str, options=opts.dict(), created_by=u["username"],
-                          pdf=S.pdf_bytes(grid, label, date_str), html=S.html_page(grid, label, date_str),
+                          snapshot=snap, changes=changes, pdf=S.pdf_bytes(grid, label, date_str), html=S.html_page(grid, label, date_str),
                           event_count=S.shown_event_count(grid), warning_count=len([w for w in grid.warnings if w.severity == "warn"])))
         db.commit()
         flash(request, f"Verze {label} je uložena.")
@@ -265,7 +276,9 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
     def share_page(token: str, db=Depends(get_db)):
         v = _shared(db, token)
         link = f' &nbsp;<a href="/share/{token}.pdf" style="font-size:12px">Stáhnout PDF</a>'
-        return HTMLResponse(v.html.replace("<!--SHARE_LINKS-->", link), headers={"X-Robots-Tag": "noindex"})
+        page = v.html.replace("<!--SHARE_LINKS-->", link)
+        head, body_end, tail = page.rpartition("</body>")
+        return HTMLResponse(head + S.changes_html(v.changes) + body_end + tail, headers={"X-Robots-Tag": "noindex"})
 
     # ---------------------------------------------------------------- events (read-only in this phase)
     def _presence(ev, specs) -> dict:
@@ -276,23 +289,31 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
         return out
 
     @app.get("/events", response_class=HTMLResponse)
-    def events(request: Request, year: Optional[int] = None, q: str = "", kind: str = "", status: str = "",
+    def events(request: Request, year: Optional[int] = None, q: str = "", kind: str = "", status: str = "", group: str = "month",
                u=Depends(current_user), db=Depends(get_db)):
         seasons = repo.season_overview(db)
         if year is None and seasons:
             year = seasons[0]["year"]
-        specs = repo.load_specs(db)
+        specs, kinds = repo.load_specs(db), repo.load_kinds(db)
         evs = repo.load_events(db, year) if year else []
-        kinds = sorted({e.kind for e in evs})
         if q:
             evs = [e for e in evs if q.lower() in e.name.lower()]
-        if kind:
-            evs = [e for e in evs if e.kind == kind]
         if status:
             evs = [e for e in evs if e.status == status]
+        counts = S.kind_counts(evs, kinds)
+        if kind:
+            evs = [e for e in evs if e.kind == kind]
         rows = [{"ev": e, "pres": _presence(e, specs)} for e in evs]
-        return render(request, "events.html", {"rows": rows, "year": year, "years": [s["year"] for s in seasons], "kinds": kinds,
-                                               "q": q, "kind": kind, "status": status, "cals": repo.calendar_names(db)})
+        if group == "kind":
+            groups = [{"key": k, "label": kinds[k].label if k in kinds else k, "color": kinds[k].color if k in kinds else "#cccccc",
+                       "rows": [r for r in rows if r["ev"].kind == k]} for k in S.kind_counts(evs, kinds)]
+        else:
+            group = "month"
+            month = lambda e: (e.date.year, e.date.month) if e.date else (9999, 0)
+            groups = [{"key": f"{y}-{m}", "label": "Bez termínu" if not m else CS_MONTH_NAMES[m] + (f" {y}" if y != year else ""), "color": None,
+                       "rows": [r for r in rows if month(r["ev"]) == (y, m)]} for y, m in sorted({month(e) for e in evs})]
+        return render(request, "events.html", {"groups": groups, "total": len(rows), "year": year, "years": [s["year"] for s in seasons], "counts": counts,
+                                               "q": q, "kind": kind, "status": status, "group": group, "cals": repo.calendar_names(db)})
 
     @app.get("/events/{eid:int}", response_class=HTMLResponse)
     def event_detail(request: Request, eid: int, u=Depends(current_user), db=Depends(get_db)):
@@ -311,8 +332,10 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
         return render(request, "event.html", {"ev": ev, "per": per, "cals": repo.calendar_names(db), "series": ser, "hist": hist, "src": src,
                                               "season": db.get(EventRow, eid).season, "RULE_LABELS": RULE_LABELS})
 
-    from . import editor_api, phase2
+    from . import editor_api, phase2, series, settings as settings_pages
     phase2.register(app, render, flash, get_db)
+    series.register(app, render, flash, get_db)
+    settings_pages.register(app, render, flash, get_db)
     editor_api.register(app, get_db)
 
     # ---------------------------------------------------------------- imports
@@ -321,33 +344,51 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
         rows = db.query(ImportRow).order_by(ImportRow.created_at.desc()).all()
         return render(request, "imports.html", {"rows": rows, "cals": repo.calendar_names(db)})
 
+    def _import_form(request: Request, db, year: Optional[int] = None, error: Optional[str] = None):
+        today = dt.date.today()
+        return render(request, "import_new.html", {"cals": repo.calendar_names(db), "year": year or today.year + (1 if today.month >= 9 else 0),
+                                                   "error": error}, 400 if error else 200)
+
     @app.get("/imports/new", response_class=HTMLResponse)
     def import_new(request: Request, u=Depends(admin_user), db=Depends(get_db)):
-        return render(request, "import_new.html", {"cals": repo.calendar_names(db), "year": dt.date.today().year + (1 if dt.date.today().month >= 9 else 0)})
+        return _import_form(request, db)
+
+    @app.get("/imports/sample/{cal}.yaml")
+    def import_sample(cal: str, year: Optional[int] = None, u=Depends(current_user), db=Depends(get_db)):
+        spec = repo.load_specs(db).get(cal)
+        if spec is None:
+            raise HTTPException(404, "Takový kalendář neexistuje.")
+        year = year if year and 2000 <= year <= 2100 else dt.date.today().year + 1
+        body = sample_yaml(spec, {k: r.label for k, r in repo.load_kinds(db).items()}, year)
+        return Response(body, media_type="text/yaml; charset=utf-8", headers={"Content-Disposition": S.content_disposition(f"ukazka_{cal}_{year}.yaml")})
 
     @app.post("/imports/check")
-    async def import_check(request: Request, year: int = Form(...), convert_dates: str = Form(""), aliases: str = Form(""),
-                           csrf: str = Form(""), ksju: Optional[UploadFile] = File(None), csju: Optional[UploadFile] = File(None),
-                           jcpl: Optional[UploadFile] = File(None), u=Depends(admin_user), db=Depends(get_db)):
-        verify_csrf(request, csrf)
+    async def import_check(request: Request, u=Depends(admin_user), db=Depends(get_db)):
+        form = await request.form()
+        verify_csrf(request, form.get("csrf", ""))
+        year = int(form.get("year", "")) if str(form.get("year", "")).isdigit() else 0
+        if not 2000 <= year <= 2100:
+            return _import_form(request, db, None, "Zadejte rok sezóny (2000 až 2100).")
         files, names = {}, {}
-        for key, up in (("ksju", ksju), ("csju", csju), ("jcpl", jcpl)):
-            if up is not None and up.filename:
-                raw = await up.read(MAX_UPLOAD + 1)
-                if len(raw) > MAX_UPLOAD:
-                    return render(request, "import_new.html", {"cals": repo.calendar_names(db), "year": year, "error": f"Soubor {up.filename} je větší než 1 MB."}, 400)
-                try:
-                    files[key] = raw.decode("utf-8")
-                except UnicodeDecodeError:
-                    return render(request, "import_new.html", {"cals": repo.calendar_names(db), "year": year, "error": f"Soubor {up.filename} není v kódování UTF-8."}, 400)
-                names[key] = up.filename
+        for key in repo.calendar_names(db):
+            up = form.get(key)
+            if up is None or isinstance(up, str) or not up.filename:
+                continue
+            raw = await up.read(MAX_UPLOAD + 1)
+            if len(raw) > MAX_UPLOAD:
+                return _import_form(request, db, year, f"Soubor {up.filename} je větší než 1 MB.")
+            try:
+                files[key] = raw.decode("utf-8-sig")
+            except UnicodeDecodeError:
+                return _import_form(request, db, year, f"Soubor {up.filename} není v kódování UTF-8.")
+            names[key] = up.filename
         if not files:
-            return render(request, "import_new.html", {"cals": repo.calendar_names(db), "year": year, "error": "Vyberte alespoň jeden soubor."}, 400)
-        payload = {"year": year, "files": files, "names": names, "convert_dates": bool(convert_dates), "aliases": S.parse_aliases(aliases)}
+            return _import_form(request, db, year, "Vyberte alespoň jeden soubor.")
+        payload = {"year": year, "files": files, "names": names, "convert_dates": bool(form.get("convert_dates")), "aliases": S.parse_aliases(form.get("aliases", ""))}
         try:
             _run_import(db, payload)
         except ValueError as e:
-            return render(request, "import_new.html", {"cals": repo.calendar_names(db), "year": year, "error": str(e)}, 400)
+            return _import_form(request, db, year, str(e))
         did = repo.create_draft(db, payload, u["username"])
         db.commit()
         return RedirectResponse(f"/imports/draft/{did}", 303)
@@ -377,7 +418,10 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
         for k, spec in specs.items():
             g = build_grid(spec, res.events, res.year, measure=P.measure)
             summary.append({"key": k, "name": spec.title, "events": S.shown_event_count(g), "warn": len([w for w in g.warnings if w.severity == "warn"])})
+        plan = db_imports.plan_series(db, res)
         return render(request, "import_draft.html", {
+            "plan": plan, "group_key": db_imports.group_key, "series": {r.id: r for r in db.query(SeriesRow).order_by(SeriesRow.name)},
+            "sure_joins": [j for j in plan.joins if j.sure], "open_joins": [j for j in plan.joins if not j.sure],
             "d": d, "did": did, "rep": res.report, "year": res.year, "existing": repo.count_events(db, res.year), "summary": summary,
             "aliases": d.payload.get("aliases") or {}, "cals": repo.calendar_names(db), "convert": d.payload.get("convert_dates", True)})
 
@@ -399,22 +443,27 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
         return RedirectResponse(f"/imports/draft/{did}", 303)
 
     @app.post("/imports/draft/{did}/commit")
-    def import_commit(request: Request, did: str, replace: str = Form(""), csrf: str = Form(""), u=Depends(admin_user), db=Depends(get_db)):
-        verify_csrf(request, csrf)
+    async def import_commit(request: Request, did: str, u=Depends(admin_user), db=Depends(get_db)):
+        form = await request.form()
+        verify_csrf(request, form.get("csrf", ""))
         d = repo.get_draft(db, did)
         if d is None:
             raise HTTPException(404, "Tento import už neexistuje. Začněte znovu.")
         res, _ = _run_import(db, d.payload)
-        existing = repo.count_events(db, res.year)
+        replace, existing = bool(form.get("replace")), repo.count_events(db, res.year)
         if existing and not replace:
             flash(request, f"Rok {res.year} už obsahuje {existing} soutěží. Potvrďte jejich nahrazení.", "warn")
             return RedirectResponse(f"/imports/draft/{did}", 303)
-        imp = repo.save_import(db, res, created_by=u["username"], replace=bool(replace),
-                               options={"convert_dates": d.payload.get("convert_dates", True), "aliases": d.payload.get("aliases") or {},
-                                        "files": d.payload.get("names", {})})
+        have = {i for i, in db.query(SeriesRow.id)}
+        joins = {int(k[5:]): int(v) for k, v in form.items() if k.startswith("join_") and k[5:].isdigit() and str(v).isdigit() and int(v) in have}
+        imp = db_imports.save_import(db, res, created_by=u["username"], replace=replace,
+                                     options={"convert_dates": d.payload.get("convert_dates", True), "aliases": d.payload.get("aliases") or {},
+                                              "files": d.payload.get("names", {})},
+                                     choices=db_imports.Choices(joins, set(form.getlist("group"))))
+        left = db.query(EventRow).filter(EventRow.import_id == imp.id, EventRow.series_id.is_(None)).count()
         db.delete(d)
         db.commit()
-        flash(request, f"Import dokončen: {imp.events_created} soutěží v roce {res.year}.")
+        flash(request, f"Import dokončen: {imp.events_created} soutěží v roce {res.year}" + (f", {left} z nich zatím bez série." if left else "."))
         return RedirectResponse(f"/imports/{imp.id}", 303)
 
     @app.post("/imports/bundled")
@@ -427,7 +476,7 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
             if repo.count_events(db, year):
                 continue
             res = import_season(year, src, specs, aliases=aliases)
-            repo.save_import(db, res, created_by=u["username"], replace=False, options={"bundled": True, "aliases": aliases or {}})
+            db_imports.save_import(db, res, created_by=u["username"], replace=False, options={"bundled": True, "aliases": aliases or {}})
             total += len(res.events)
         db.commit()
         flash(request, f"Načteno {total} soutěží z přiložených dat." if total else "Přiložená data už jsou načtená.")

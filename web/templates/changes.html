@@ -14,9 +14,9 @@
         <td>{{ r.summary }}{% if r.undone %} <span class="tag">vráceno</span>{% endif %}</td>
         <td class="r" style="white-space:nowrap">
           {% if is_admin and not r.undone %}
-          <form method="post" action="/changes/{{ r.id }}/undo" class="inline-form"><input type="hidden" name="csrf" value="{{ csrf(request) }}"><button class="ghost" type="submit">{{ 'Vrátit zpět' if r.action != 'undo' else 'Znovu provést' }}</button></form>
-          {% if r.batch_id and newest.get(r.batch_id) == r.id and counts[r.batch_id] > 1 %}
-          <form method="post" action="/changes/{{ r.id }}/undo" class="inline-form"><input type="hidden" name="csrf" value="{{ csrf(request) }}"><input type="hidden" name="batch" value="{{ r.batch_id }}"><button class="danger" type="submit" data-confirm="Vrátit všech {{ counts[r.batch_id] }} změn najednou?">Vrátit celou dávku ({{ counts[r.batch_id] }})</button></form>{% endif %}
+          {% if r.batch_id not in imported %}<form method="post" action="/changes/{{ r.id }}/undo" class="inline-form"><input type="hidden" name="csrf" value="{{ csrf(request) }}"><button class="ghost" type="submit">{{ 'Vrátit zpět' if r.action != 'undo' else 'Znovu provést' }}</button></form>{% endif %}
+          {% if r.batch_id and newest.get(r.batch_id) == r.id and counts.get(r.batch_id, 0) > 1 %}
+          <form method="post" action="/changes/{{ r.id }}/undo" class="inline-form"><input type="hidden" name="csrf" value="{{ csrf(request) }}"><input type="hidden" name="batch" value="{{ r.batch_id }}"><button class="danger" type="submit" data-confirm="Vrátit všech {{ counts[r.batch_id] }} změn najednou?">{{ 'Vrátit celou dávku' if r.action != 'undo' else 'Znovu provést celou dávku' }} ({{ counts[r.batch_id] }})</button></form>{% endif %}
           {% endif %}
         </td>
       </tr>

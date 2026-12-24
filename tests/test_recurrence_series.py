@@ -1,4 +1,4 @@
-import collections
+import dataclasses
 import datetime as dt
 
 import pytest
@@ -9,7 +9,7 @@ from core.model import CONFIRMED, Event, UNSCHEDULED, TENTATIVE
 from core.presets import load_all
 from core.recurrence import (default_rule, nearest_weekday, nth_weekday, propose)
 from core.rollover import Pick, SeriesInfo, build_new_events, candidates, moved_last_year
-from core.series import assign_series, match_score
+from core.series import match_score, plan_groups
 
 d = dt.date
 
@@ -66,11 +66,8 @@ def two_seasons():
     e26 = import_season(2026, SRC26, specs, aliases=ALIASES_2026).events
     for i, e in enumerate(e25):
         e.id = 1000 + i
-    asg = assign_series({2025: e25, 2026: e26}, {})
-    groups = collections.defaultdict(list)
-    for e in e25 + e26:
-        groups[asg[e.id]].append(e)
-    return e25, e26, asg, groups
+    plan = plan_groups(e25 + e26, [])
+    return e25, e26, plan, [g.events for g in plan.groups] + [[e] for e in plan.alone]
 
 
 def test_round_numbers_never_match_each_other():
@@ -83,7 +80,7 @@ def test_round_numbers_never_match_each_other():
 def test_series_matching_reproduces_the_plan_numbers(two_seasons):
     _, _, _, groups = two_seasons
     pairs = exact = within = 0
-    for g in groups.values():
+    for g in groups:
         a = sorted([x for x in g if x.date.year == 2025], key=lambda e: e.date)
         b = sorted([x for x in g if x.date.year == 2026], key=lambda e: e.date)
         for x, y in zip(a, b):
@@ -95,21 +92,30 @@ def test_series_matching_reproduces_the_plan_numbers(two_seasons):
 
 
 def test_series_are_one_to_one_per_season_except_real_multi_occurrence(two_seasons):
-    _, _, asg, groups = two_seasons
-    names = {frozenset(e.name for e in g) for g in groups.values() if len({e.name for e in g}) > 1}
+    _, _, plan, groups = two_seasons
+    names = {frozenset(e.name for e in g) for g in groups if len({e.name for e in g}) > 1}
     assert names == {frozenset({"EC Prague", "EO Prague"}), frozenset({"Pohár nadějí Olomouc", "Pohár nadějí Prostějov"})}
-    kl = [g for g in groups.values() if g[0].name == "KL ML"]
+    kl = [g for g in groups if g[0].name == "KL ML"]
     assert len(kl) == 1 and len([e for e in kl[0] if e.date.year == 2026]) == 2          # spring+autumn = ONE series, two occurrences
-    mcr = [g for g in groups.values() if g[0].name == "MČR"]
+    mcr = [g for g in groups if g[0].name == "MČR"]
     assert len(mcr) >= 4                                                                  # different categories = different series
 
 
-def test_known_series_are_kept_and_only_new_events_get_assigned(two_seasons):
-    e25, e26, asg, _ = two_seasons
-    known = {e.id: 7 for e in e25}
-    out = assign_series({2025: e25, 2026: e26}, known)
-    assert not set(out) & set(known) and all(e.id in out for e in e26)
-    assert any(v == 7 for v in out.values())                                              # 2026 events attach to the known series
+def test_only_clear_matches_are_sure(two_seasons):
+    _, _, plan, _ = two_seasons
+    unsure = {e.name for g in plan.groups if not g.sure for e in g.events}
+    assert {"EC Prague", "EO Prague", "Pohár nadějí Olomouc", "Pohár nadějí Prostějov"} <= unsure
+    assert len([g for g in plan.groups if g.sure]) == 45 and len(plan.groups) == 49
+
+
+def test_new_events_join_known_series_and_grouped_ones_are_never_touched(two_seasons):
+    e25, e26, _, _ = two_seasons
+    known = [dataclasses.replace(e, series_id=100 + i) for i, e in enumerate(e25)]
+    out = plan_groups(e26, known)
+    assert len(out.joins) >= 45 and {j.event.id for j in out.joins} <= {e.id for e in e26}
+    assert not [e for g in out.groups for e in g.events if e in known]
+    sure = [j for j in out.joins if j.sure]
+    assert all(j.event.kind == next(e for e in known if e.series_id == j.series_id).kind for j in sure)
 
 
 def test_moved_last_year_flag():
@@ -148,20 +154,42 @@ def test_follower_uses_the_anchor_once_the_anchor_has_a_date_in_the_target_seaso
 
 def test_rollover_is_repeatable_carried_events_are_not_offered_again():
     rows = {r.source.id: r for r in candidates(_src(), _series(), set(), 2027, [])}
-    new, retire, err = build_new_events(rows, [Pick(1, d(2027, 4, 10)), Pick(2, None)], 2027)
-    assert not err and [(n.source_id, n.status) for n in new] == [(1, TENTATIVE), (2, UNSCHEDULED)]
+    out = build_new_events(rows, [Pick(1, d(2027, 4, 10)), Pick(2, None)], 2027)
+    new = out.new
+    assert not out.errors and [(n.source_id, n.status) for n in new] == [(1, TENTATIVE), (2, UNSCHEDULED)]
     again = {r.source.id for r in candidates(_src(), _series(), {1, 2}, 2027, [])}
     assert again == {3, 4, 5}
 
 
 def test_build_new_events_validates_and_handles_retire_and_ranges():
     rows = {r.source.id: r for r in candidates(_src(), _series(), set(), 2027, [])}
-    new, retire, err = build_new_events(rows, [Pick(1, d(2026, 4, 10)), Pick(3, d(2027, 7, 24)), Pick(4, retire=True), Pick(99, d(2027, 1, 1))], 2027, dated_status=CONFIRMED)
+    out = build_new_events(rows, [Pick(1, d(2026, 4, 10)), Pick(3, d(2027, 7, 24)), Pick(4, retire=True), Pick(99, d(2027, 1, 1))], 2027, dated_status=CONFIRMED)
+    new, err = out.new, out.errors
     assert len(err) == 2 and "není v roce 2027" in err[0] and "už není k převzetí" in err[1]
     assert [(n.name, n.date, n.end, n.status) for n in new] == [("Camp", d(2027, 7, 24), d(2027, 7, 31), CONFIRMED)]
-    assert retire == [4]
+    assert out.retire == [4] and out.skip == []
 
 
 def test_inactive_series_are_not_offered():
     s = _series(); s[1].active = False
     assert 1 not in {r.source.id for r in candidates(_src(), s, set(), 2027, [])}
+
+
+def test_a_competition_left_out_for_one_season_is_not_offered_there_but_stays():
+    rows = {r.source.id: r for r in candidates(_src(), _series(), set(), 2027, [])}
+    out = build_new_events(rows, [Pick(1, skip=True)], 2027)
+    assert out.skip == [1] and not out.new and not out.retire
+    src = [dataclasses.replace(e, skipped=(2027,)) if e.id == 1 else e for e in _src()]
+    assert 1 not in {r.source.id for r in candidates(src, _series(), set(), 2027, [])}
+    assert 1 in {r.source.id for r in candidates(src, _series(), set(), 2028, [])}
+
+
+def test_follower_rows_tell_the_page_what_they_follow():
+    rows = {r.source.id: r for r in candidates(_src(), _series(), set(), 2027, [])}
+    assert (rows[5].anchor_id, rows[5].anchor_shift) == (4, 0) and rows[1].anchor_id is None
+
+
+def test_the_same_competition_cannot_be_carried_and_ended_at_once():
+    rows = {r.source.id: r for r in candidates(_src(), _series(), set(), 2027, [])}
+    out = build_new_events(rows, [Pick(1, retire=True), Pick(1, d(2027, 4, 10))], 2027)
+    assert out.errors and not out.new

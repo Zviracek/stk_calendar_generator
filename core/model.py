@@ -137,6 +137,8 @@ class Event:
     series_id: Optional[int] = None
     carried_from_id: Optional[int] = None
     note: str = ""
+    season: Optional[int] = None                 # the season an event without a date belongs to
+    skipped: tuple = ()                          # seasons it was left out of on purpose ("letos se nekoná"), see core/rollover
     placements: dict = field(default_factory=dict)   # calendar key -> [Part]  (overrides)
 
     @property

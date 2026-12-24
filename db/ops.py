@@ -7,14 +7,14 @@ import json
 import uuid
 from typing import Optional
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from core.model import CANCELLED, CONFIRMED, STATUSES, TENTATIVE, UNSCHEDULED, Part
-from core.recurrence import RULES
+from core.recurrence import RULES, default_rule
 from core.rollover import Pick, SeriesInfo, build_new_events, candidates
 from . import repo
-from .models import ChangeLog, EventRow, PlacementRow, SeriesRow
+from .models import CalendarRow, ChangeLog, EventRow, ImportRow, KindRow, PlacementRow, SeriesRow, VersionRow
 
 CZ_MONTH = lambda d: f"{d.day}. {d.month}. {d.year}"
 
@@ -29,7 +29,8 @@ def _iso(d):
 
 
 def event_state(r: EventRow) -> dict:
-    return {
+    skipped = {"skipped_seasons": list(r.skipped_seasons)} if r.skipped_seasons else {}      # only when used: older log entries stay comparable
+    return skipped | {
         "id": r.id, "name": r.name, "date": _iso(r.date), "end_date": _iso(r.end_date), "season": r.season, "status": r.status,
         "kind": r.kind, "cats": list(r.cats), "tags": list(r.tags or []), "sort_order": r.sort_order,
         "order_by_cal": dict(r.order_by_cal or {}), "grp": r.grp, "legacy_name": r.legacy_name, "show_date": r.show_date,
@@ -45,6 +46,19 @@ def series_state(r: SeriesRow) -> dict:
             "active": r.active, "note": r.note}
 
 
+def calendar_state(r: CalendarRow) -> dict:
+    return {"key": r.key, "title": r.title, "short_name": r.short_name, "position": r.position, "config": r.config, "accent": r.accent, "builtin": r.builtin}
+
+
+def kind_state(r: KindRow) -> dict:
+    return {"key": r.key, "label": r.label, "color": r.color, "position": r.position, "builtin": r.builtin}
+
+
+def import_state(r: ImportRow) -> dict:
+    return {"id": r.id, "year": r.year, "created_at": r.created_at.isoformat(), "created_by": r.created_by, "options": r.options, "report": r.report,
+            "events_created": r.events_created, "replaced_events": r.replaced_events}
+
+
 def canon(state: Optional[dict]) -> str:
     return json.dumps(state, sort_keys=True, ensure_ascii=False, default=str)
 
@@ -53,15 +67,41 @@ def _load_event(s: Session, eid: int) -> Optional[EventRow]:
     return s.execute(select(EventRow).where(EventRow.id == eid).options(selectinload(EventRow.placements))).scalar_one_or_none()
 
 
-def current_state(s: Session, object_type: str, object_id: int) -> Optional[dict]:
+def current_state(s: Session, object_type: str, object_id: int, object_key: Optional[str] = None) -> Optional[dict]:
     if object_type == "event":
         r = _load_event(s, object_id)
         return event_state(r) if r else None
-    r = s.get(SeriesRow, object_id)
-    return series_state(r) if r else None
+    model, state = {"series": (SeriesRow, series_state), "calendar": (CalendarRow, calendar_state), "kind": (KindRow, kind_state),
+                    "import": (ImportRow, import_state)}[object_type]
+    r = s.get(model, object_key or object_id)
+    return state(r) if r else None
 
 
-def apply_state(s: Session, object_type: str, object_id: int, state: Optional[dict]) -> None:
+def _guard_removal(s: Session, object_type: str, key: str) -> None:
+    """Undoing 'created a calendar / type' deletes it: refuse while something depends on it."""
+    used = (s.query(VersionRow.id).filter_by(calendar_key=key).first() or s.query(PlacementRow.id).filter_by(calendar_key=key).first()
+            if object_type == "calendar" else s.query(EventRow.id).filter_by(kind=key).first())
+    if used:
+        raise Conflict("Kalendář už má uložené verze nebo vlastní nastavení soutěží. Smažte ho v Nastavení." if object_type == "calendar"
+                       else "Tento druh už má nějaká soutěž, nejdřív jí ho změňte.")
+
+
+def apply_state(s: Session, object_type: str, object_id: int, state: Optional[dict], object_key: Optional[str] = None) -> None:
+    if object_type in ("calendar", "kind", "import"):
+        model = {"calendar": CalendarRow, "kind": KindRow, "import": ImportRow}[object_type]
+        r = s.get(model, object_key or object_id)
+        if state is None:
+            if object_type != "import":
+                _guard_removal(s, object_type, object_key)
+            if r:
+                s.delete(r)
+        else:
+            if r is None:
+                r = model(); s.add(r)
+            for k, v in state.items():
+                setattr(r, k, dt.datetime.fromisoformat(v) if k == "created_at" else v)
+        s.flush()
+        return
     if object_type == "series":
         r = s.get(SeriesRow, object_id)
         if state is None:
@@ -85,6 +125,7 @@ def apply_state(s: Session, object_type: str, object_id: int, state: Optional[di
     d = lambda v: dt.date.fromisoformat(v) if v else None
     r.name, r.date, r.end_date, r.season, r.status, r.kind = state["name"], d(state["date"]), d(state["end_date"]), state["season"], state["status"], state["kind"]
     r.cats, r.tags, r.sort_order, r.order_by_cal, r.grp = state["cats"], state["tags"], state["sort_order"], state["order_by_cal"], state["grp"]
+    r.skipped_seasons = state.get("skipped_seasons", [])
     r.legacy_name, r.show_date, r.note, r.series_id, r.carried_from_id = state["legacy_name"], state["show_date"], state["note"], state["series_id"], state["carried_from_id"]
     r.placements.clear()
     s.flush()
@@ -94,8 +135,8 @@ def apply_state(s: Session, object_type: str, object_id: int, state: Optional[di
 
 
 def log(s: Session, user: str, action: str, object_type: str, object_id: int, before, after, summary: str,
-        batch_id: Optional[str] = None, reverts_id: Optional[int] = None) -> ChangeLog:
-    row = ChangeLog(username=user, action=action, object_type=object_type, object_id=object_id, before=before, after=after,
+        batch_id: Optional[str] = None, reverts_id: Optional[int] = None, object_key: Optional[str] = None) -> ChangeLog:
+    row = ChangeLog(username=user, action=action, object_type=object_type, object_id=object_id, object_key=object_key, before=before, after=after,
                     summary=summary[:400], batch_id=batch_id, reverts_id=reverts_id)
     s.add(row)
     s.flush()
@@ -137,7 +178,7 @@ def clean_event_fields(f: dict, known_cats: set, kinds: set) -> dict:
     tags = [t.strip() for t in (f.get("tags") or []) if t and t.strip()]
     return {"name": name, "date": date, "end_date": end, "status": status, "cats": cats, "kind": kind, "season": season,
             "tags": tags, "show_date": bool(f.get("show_date")), "note": (f.get("note") or "").strip(),
-            "series_id": f.get("series_id")}
+            "series_id": f.get("series_id")}           # None = leave as it is, 0 = no series, "new" = a new series named after the event
 
 
 STATUS_CZ = {"confirmed": "potvrzeno", "tentative": "nepotvrzeno", "unscheduled": "bez termínu", "cancelled": "zrušeno"}
@@ -155,6 +196,11 @@ def _summary_update(before: dict, after: dict) -> str:
         bits.append("kategorie")
     if before["kind"] != after["kind"]:
         bits.append("druh")
+    if before["series_id"] != after["series_id"]:
+        bits.append("zařazení do série" if after["series_id"] else "vyřazení ze série")
+    skipped = [y for y in after.get("skipped_seasons", []) if y not in before.get("skipped_seasons", [])]
+    if skipped:
+        bits.append(f"v sezóně {', '.join(map(str, skipped))} se nekoná")
     if before["placements"] != after["placements"]:
         bits.append("zobrazení v kalendářích")
     return f"„{after['name']}“: " + (", ".join(bits) or "drobná úprava")
@@ -176,20 +222,35 @@ def _set_placements(s: Session, r: EventRow, placements: Optional[dict]) -> None
                                              style=pt.style, level=pt.level, tags=None if pt.tags is None else list(pt.tags), name=pt.name))
 
 
+def new_series(s: Session, user: str, *, name: str, kind: str, cats: list, active: bool = True, batch_id: Optional[str] = None) -> SeriesRow:
+    r = SeriesRow(name=name, kind=kind, cats=list(cats), rule=default_rule(kind, cats), params={}, active=active, note="")
+    s.add(r)
+    s.flush()
+    log(s, user, "series", "series", r.id, None, series_state(r), f"Vytvořena série „{r.name}“" + ("" if active else " (ukončená)"), batch_id)
+    return r
+
+
+def _resolve_series(s: Session, user: str, ref, fields: dict, batch_id: Optional[str]) -> Optional[int]:
+    if ref == "new":
+        return new_series(s, user, name=fields["name"], kind=fields["kind"], cats=fields["cats"], batch_id=batch_id).id
+    if ref and s.get(SeriesRow, int(ref)) is None:
+        raise Conflict("Zvolená série už neexistuje.")
+    return int(ref) if ref else None
+
+
 def create_event(s: Session, user: str, fields: dict, placements: Optional[dict] = None, action: str = "create",
                  batch_id: Optional[str] = None, summary: Optional[str] = None, extra: Optional[dict] = None) -> EventRow:
+    if fields.get("series_id") == "new":
+        batch_id = batch_id or str(uuid.uuid4())
+    series_id = _resolve_series(s, user, fields.get("series_id"), fields, batch_id)
     nxt = (s.execute(select(EventRow.sort_order).where(EventRow.season == fields["season"]).order_by(EventRow.sort_order.desc()).limit(1)).scalar() or 0) + 1
     r = EventRow(name=fields["name"], date=fields["date"], end_date=fields["end_date"], season=fields["season"], status=fields["status"],
                  kind=fields["kind"], cats=fields["cats"], tags=fields["tags"], show_date=fields["show_date"], note=fields["note"],
-                 sort_order=nxt, order_by_cal={}, grp="", legacy_name="", series_id=fields.get("series_id"))
+                 sort_order=nxt, order_by_cal={}, grp="", legacy_name="", series_id=series_id)
     for k, v in (extra or {}).items():
         setattr(r, k, v)
     s.add(r)
     s.flush()
-    if r.series_id is None:                                      # a new competition = a new series (rule by kind)
-        sr = SeriesRow(name=r.name, kind=r.kind, cats=list(r.cats), rule=repo._default_rule(r.kind, r.cats), params={}, active=True)
-        s.add(sr); s.flush()
-        r.series_id = sr.id
     _set_placements(s, r, placements)
     s.flush()
     s.refresh(r, ["placements"])
@@ -207,7 +268,9 @@ def update_event(s: Session, user: str, event_id: int, fields: dict, placements:
     r.name, r.date, r.end_date, r.season, r.status, r.kind = fields["name"], fields["date"], fields["end_date"], fields["season"], fields["status"], fields["kind"]
     r.cats, r.tags, r.show_date, r.note = fields["cats"], fields["tags"], fields["show_date"], fields["note"]
     if fields.get("series_id") is not None:
-        r.series_id = fields["series_id"]
+        if fields["series_id"] == "new":
+            batch_id = batch_id or str(uuid.uuid4())
+        r.series_id = _resolve_series(s, user, fields["series_id"], fields, batch_id)
     _set_placements(s, r, placements)
     s.flush()
     s.refresh(r, ["placements"])
@@ -294,15 +357,17 @@ def update_series(s: Session, user: str, series_id: int, *, rule: str, params: d
 
 # ------------------------------------------------------------------ rollover
 def rollover_rows(s: Session, src_year: int, dst_year: int) -> dict:
-    """Everything the wizard needs: offered rows (not yet carried, series active), counts, existing target events."""
-    repo.ensure_series(s)
-    src = [e for e in repo.load_events(s, src_year) if e.date and e.date.year == src_year]
+    """Everything the wizard needs: offered rows (not yet carried, series active), counts, existing target events.
+    Competitions that were left out of the source season on purpose are offered from their last occurrence."""
+    everything = repo.load_events(s)
+    src = [e for e in everything if e.date and (e.date.year == src_year or (e.date.year < src_year and src_year in e.skipped))]
     target = repo.load_events(s, dst_year)
     series = {r.id: SeriesInfo(r.id, r.name, r.kind, r.rule, dict(r.params or {}), r.active) for r in s.execute(select(SeriesRow)).scalars()}
     carried = {t.carried_from_id for t in target if t.carried_from_id}
     hist: dict = {}
-    for sid, d in s.execute(select(EventRow.series_id, EventRow.date).where(EventRow.series_id.is_not(None), EventRow.date.is_not(None))):
-        hist.setdefault(sid, []).append((d.year, d))
+    for e in everything:
+        if e.series_id is not None and e.date:
+            hist.setdefault(e.series_id, []).append((e.date.year, e.date))
     rows = candidates(src, series, carried, dst_year, target, hist)
     return {"rows": rows, "by_id": {r.source.id: r for r in rows}, "source_total": len(src),
             "carried": len([e for e in src if e.id in carried]), "target": target, "series": series}
@@ -310,31 +375,45 @@ def rollover_rows(s: Session, src_year: int, dst_year: int) -> dict:
 
 def commit_rollover(s: Session, user: str, src_year: int, dst_year: int, picks: list, dated_status: str = TENTATIVE) -> dict:
     info = rollover_rows(s, src_year, dst_year)
-    new, retire, errors = build_new_events(info["by_id"], picks, dst_year, dated_status)
-    if errors:
-        raise Conflict(" ".join(errors))
-    batch = str(uuid.uuid4())
-    for ne in new:
+    plan = build_new_events(info["by_id"], picks, dst_year, dated_status)
+    if plan.errors:
+        raise Conflict(" ".join(plan.errors))
+    batch, made = str(uuid.uuid4()), {}
+
+    def series_for(source_id: int, active: bool = True) -> int:
+        """Carrying (or ending) a competition says that it recurs, so an ungrouped one gets its series now."""
+        ev = info["by_id"][source_id].source
+        if ev.series_id is not None or source_id in made:
+            return ev.series_id or made[source_id]
+        sid = made[source_id] = new_series(s, user, name=ev.name, kind=ev.kind, cats=list(ev.cats), active=active, batch_id=batch).id
+        _edit(s, user, source_id, lambda r: setattr(r, "series_id", sid), "series", batch)
+        return sid
+
+    for ne in plan.new:
         f = {"name": ne.name, "date": ne.date, "end_date": ne.end, "status": ne.status, "cats": list(ne.cats), "kind": ne.kind,
-             "season": ne.season, "tags": list(ne.tags), "show_date": ne.show_date, "note": ne.note, "series_id": ne.series_id}
-        r = create_event(s, user, f, {cal: parts for cal, parts in ne.placements.items()}, action="rollover", batch_id=batch,
-                         summary=f"Převzato „{ne.name}“ {'→ ' + CZ_MONTH(ne.date) if ne.date else '(bez termínu)'}",
-                         extra={"carried_from_id": ne.source_id, "order_by_cal": dict(ne.order_by_cal), "grp": ne.group,
-                                "sort_order": ne.order})
-    for sid in retire:
+             "season": ne.season, "tags": list(ne.tags), "show_date": ne.show_date, "note": ne.note, "series_id": series_for(ne.source_id)}
+        create_event(s, user, f, {cal: parts for cal, parts in ne.placements.items()}, action="rollover", batch_id=batch,
+                     summary=f"Převzato „{ne.name}“ {'→ ' + CZ_MONTH(ne.date) if ne.date else '(bez termínu)'}",
+                     extra={"carried_from_id": ne.source_id, "order_by_cal": dict(ne.order_by_cal), "grp": ne.group,
+                            "sort_order": ne.order})
+    retired = {series_for(i, active=False) for i in plan.retire}
+    for sid in sorted(retired):
         sr = s.get(SeriesRow, sid)
         if sr and sr.active:
             before = series_state(sr)
             sr.active = False
             s.flush()
             log(s, user, "series", "series", sr.id, before, series_state(sr), f"Série „{sr.name}“ se už nekoná", batch)
+    for i in plan.skip:
+        _edit(s, user, i, lambda r: setattr(r, "skipped_seasons", sorted({*(r.skipped_seasons or []), dst_year})), "skip", batch)
     s.flush()
-    return {"batch": batch, "created": len(new), "dated": len([n for n in new if n.date]), "unscheduled": len([n for n in new if not n.date]), "retired": len(retire)}
+    return {"batch": batch, "created": len(plan.new), "dated": len([n for n in plan.new if n.date]),
+            "unscheduled": len([n for n in plan.new if not n.date]), "retired": len(retired), "skipped": len(plan.skip)}
 
 
 # ------------------------------------------------------------------ undo
 def _check_current(s: Session, e: ChangeLog) -> None:
-    if canon(current_state(s, e.object_type, e.object_id)) != canon(e.after):
+    if canon(current_state(s, e.object_type, e.object_id, e.object_key)) != canon(e.after):
         raise Conflict(f"Nelze vrátit: „{e.summary}“ se od té doby změnilo. Nejdřív vraťte pozdější změny.")
 
 
@@ -361,15 +440,21 @@ def _undo_entries(s: Session, user: str, entries: list) -> None:
         _check_current(s, e)
     batch = str(uuid.uuid4()) if len(entries) > 1 else None
     for e in entries:
-        apply_state(s, e.object_type, e.object_id, e.before)
+        apply_state(s, e.object_type, e.object_id, e.before, e.object_key)
         e.undone = True
         if e.action in ("undo", "redo") and e.reverts_id:          # undoing an undo = redo: the original is "done" again
             orig = s.get(ChangeLog, e.reverts_id)
             if orig:
                 orig.undone = False
         log(s, user, "redo" if e.action == "undo" else "undo", e.object_type, e.object_id, e.after, e.before,
-            f"{'Znovu provedeno' if e.action == 'undo' else 'Vráceno'}: {e.summary.split(': ', 1)[-1] if e.action == 'undo' else e.summary}", batch, reverts_id=e.id)
+            f"{'Znovu provedeno' if e.action == 'undo' else 'Vráceno'}: {e.summary.split(': ', 1)[-1] if e.action == 'undo' else e.summary}", batch, reverts_id=e.id, object_key=e.object_key)
     s.flush()
+
+
+def batch_sizes(s: Session, batch_ids) -> dict:
+    """{batch_id: number of changes still in effect}, over the whole log (not only the page shown)."""
+    q = select(ChangeLog.batch_id, func.count(ChangeLog.id)).where(ChangeLog.batch_id.in_(list(batch_ids)), ChangeLog.undone.is_(False)).group_by(ChangeLog.batch_id)
+    return {b: n for b, n in s.execute(q)}
 
 
 def recent_changes(s: Session, limit: int = 100) -> list:
@@ -399,7 +484,7 @@ def edit_cats(s: Session, user: str, event_id: int, specs: dict, calendar: Optio
     """calendar None = all calendars (changes the event); else only that calendar (creates/updates an override)."""
     if calendar is not None and calendar not in specs:
         raise Conflict("Neznámý kalendář.")
-    known = {c for sp in specs.values() for col in sp.columns for c in col.cats} | {"ost"}
+    known = repo.known_cats(specs)
     bad = [c for c, _ in add if c not in known] if calendar else [c for c in add if c not in known]
 
     def fn(r: EventRow):
@@ -474,10 +559,8 @@ def patch_event(s: Session, user: str, event_id: int, changes: dict, known_cats:
 
 def quick_create(s: Session, user: str, specs: dict, *, calendar: str, saturday: dt.date, cats: list, name: str, kind: str,
                  status: str, level: Optional[str]) -> EventRow:
-    known = {c for sp in specs.values() for col in sp.columns for c in col.cats} | {"ost"}
-    from core.presets import KIND_LABELS
     fields = clean_event_fields({"name": name, "date": saturday, "end_date": None, "status": status, "cats": cats, "kind": kind,
-                                 "tags": [], "show_date": False, "note": "", "season": saturday.year, "series_id": None}, known, set(KIND_LABELS))
+                                 "tags": [], "show_date": False, "note": "", "season": saturday.year, "series_id": None}, repo.known_cats(specs), set(repo.load_kinds(s)))
     r = create_event(s, user, fields, None, summary=f"Přidána soutěž „{fields['name']}“ ({_fmt(saturday.isoformat())})")
     spec = specs.get(calendar)
     if spec is not None and spec.has_levels() and level and (spec.kind_rules.get(kind) or None) is not None and spec.kind_rules[kind].level != level:
@@ -521,16 +604,21 @@ def bulk_edit(s: Session, user: str, specs: dict, ids: list, action: str, *, val
 
 
 # ------------------------------------------------------------------ editor undo / redo (a stack built on the change log)
+# Ctrl+Z works on competitions only: settings are skipped, and a whole import is never undone (or redone) by a keystroke.
+def _is_import(s: Session, e: ChangeLog) -> bool:
+    return e.batch_id is not None and s.execute(select(ChangeLog.id).where(ChangeLog.batch_id == e.batch_id, ChangeLog.object_type == "import").limit(1)).first() is not None
+
+
 def _undo_candidate(s: Session) -> Optional[ChangeLog]:
     for e in recent_changes(s, 300):
-        if not e.undone and e.action not in ("undo", "redo"):
-            return e
+        if not e.undone and e.action not in ("undo", "redo") and e.object_type not in ("calendar", "kind"):
+            return None if _is_import(s, e) else e
     return None
 
 
 def _redo_candidate(s: Session) -> Optional[ChangeLog]:
     e = s.execute(select(ChangeLog).order_by(ChangeLog.id.desc()).limit(1)).scalar_one_or_none()
-    return e if e is not None and e.action == "undo" and not e.undone else None
+    return e if e is not None and e.action == "undo" and not e.undone and e.object_type not in ("calendar", "kind") and not _is_import(s, e) else None
 
 
 def undo_redo_state(s: Session) -> dict:

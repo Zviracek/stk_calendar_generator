@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import html
 import io
 import re
 import unicodedata
@@ -26,9 +27,10 @@ class Options:
     pending: bool = True              # footnote "Termín bude upřesněn: ..." for events without a date
 
     @classmethod
-    def from_query(cls, q) -> "Options":
-        c = q.get("corner", "auto")
-        return cls(tentative=q.get("tentative", "1") != "0", corner=c if c in ("off", "auto", "always") else "auto",
+    def from_query(cls, q, spec: Optional[CalendarSpec] = None) -> "Options":
+        """What the address says; the corner date falls back to the calendar's own setting."""
+        c = q.get("corner")
+        return cls(tentative=q.get("tentative", "1") != "0", corner=c if c in ("off", "auto", "always") else (spec.corner_date if spec else "auto"),
                    pending=q.get("pending", "1") != "0")
 
     def dict(self) -> dict:
@@ -38,9 +40,9 @@ class Options:
         return f"tentative={'1' if self.tentative else '0'}&corner={self.corner}&pending={'1' if self.pending else '0'}"
 
 
-def build(session, cal_key: str, year: int, opts: Options):
-    specs = repo.load_specs(session)
-    spec: Optional[CalendarSpec] = specs.get(cal_key)
+def build(session, cal_key: str, year: int, opts: Options, spec: Optional[CalendarSpec] = None):
+    """spec: use these settings instead of the stored ones (preview)."""
+    spec = spec or repo.load_specs(session).get(cal_key)
     if spec is None:
         return None, None, []
     events = repo.load_events(session, year)
@@ -61,6 +63,15 @@ def html_page(grid: Grid, version: str, date_str: str) -> str:
                        header_extra=' <!--SHARE_LINKS-->')
 
 
+def changes_html(changes: Optional[dict]) -> str:
+    """The change summary on the read-only page of a version."""
+    if not changes or not changes.get("lines"):
+        return ""
+    items = "".join(f"<li>{html.escape(line)}</li>" for line in changes["lines"])
+    return (f'<details class="calwrap" style="padding:0 12px 16px;font-size:13px"><summary style="cursor:pointer">Změny proti verzi '
+            f'{html.escape(changes["against"])} ({len(changes["lines"])})</summary><ul>{items}</ul></details>')
+
+
 def shown_event_count(grid: Grid) -> int:
     return len({c.event_id for r in grid.rows for chips in r.cells.values() for c in chips})
 
@@ -77,6 +88,15 @@ def content_disposition(filename: str, inline: bool = False) -> str:
 
 def today_cz() -> str:
     return dt.date.today().strftime("%d.%m.%Y")
+
+
+def kind_counts(events: list, kinds: dict) -> dict:
+    """{kind key: number of events}, in the order of the types."""
+    n: dict = {}
+    for e in events:
+        n[e.kind] = n.get(e.kind, 0) + 1
+    order = {k: i for i, k in enumerate(kinds)}
+    return {k: n[k] for k in sorted(n, key=lambda k: (order.get(k, 999), k))}
 
 
 def parse_aliases(text: str) -> dict:

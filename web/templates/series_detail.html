@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% from "_ui.html" import kind as kind_badge, cats as cat_chips with context %}
+{% block title %}Série {{ r.name }}{% endblock %}
+{% block main %}
+<main class="page">
+  <p><a href="/series">Série</a></p>
+  <h1>{{ r.name }}</h1>
+  <p>{{ kind_badge(r.kind) }} <span class="tag">{{ RULE_LABELS[r.rule] }}</span>{% if not r.active %} <span class="tag warn">ukončená</span>{% endif %}
+    {% if is_admin %}<a href="/series?q={{ r.name|urlencode }}{% if not r.active %}&inactive=1{% endif %}">změnit pravidlo</a>{% endif %}</p>
+  {% if events %}
+  <form method="post" action="/series/{{ r.id }}/move">
+    <input type="hidden" name="csrf" value="{{ csrf(request) }}">
+    <table class="list">
+      <thead><tr>{% if is_admin %}<th style="width:36px"></th>{% endif %}<th>Sezóna</th><th>Datum</th><th>Název</th><th>Kategorie</th></tr></thead>
+      <tbody>{% for e in events %}
+        <tr>{% if is_admin %}<td><input type="checkbox" name="eid" value="{{ e.id }}" aria-label="Vybrat {{ e.name }} {{ e.season }}"></td>{% endif %}
+          <td class="num">{{ e.season }}</td><td class="num">{{ e.date|czwd if e.date else 'bez termínu' }}</td><td><a href="/events/{{ e.id }}">{{ e.name }}</a></td><td>{{ cat_chips(e.cats) }}</td></tr>
+      {% endfor %}</tbody>
+    </table>
+    {% if is_admin %}<div class="stickybar"><label class="inline" for="to">Zaškrtnuté soutěže</label>
+      <select id="to" name="to"><option value="new">oddělit do nové série</option><option value="">vyřadit ze série</option>
+        <optgroup label="Přesunout do série">{% for s in all_series %}<option value="{{ s.id }}">{{ s.name }} ({{ s.cats|join(', ') }})</option>{% endfor %}</optgroup></select>
+      <button type="submit">Provést</button></div>{% endif %}
+  </form>
+  {% else %}
+  <div class="empty"><p>Série teď nemá žádnou soutěž.</p>{% if is_admin %}<form method="post" action="/series/{{ r.id }}/delete"><input type="hidden" name="csrf" value="{{ csrf(request) }}"><button class="danger" type="submit">Smazat prázdnou sérii</button></form>{% endif %}</div>
+  {% endif %}
+</main>
+{% endblock %}

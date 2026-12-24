@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% from "_ui.html" import kind as kind_badge, event_line with context %}
+{% block title %}Kontrola sérií{% endblock %}
+{% macro occurrences(sid) %}{% for e in members.get(sid, []) %}{{ e.date|cz if e.date else e.season }}{% if not loop.last %}, {% endif %}{% endfor %}{% endmacro %}
+{% block main %}
+{% set sure = plan.joins|selectattr('sure')|list %}{% set open = plan.joins|rejectattr('sure')|list %}
+<main class="page" style="max-width:1100px">
+  <p><a href="/series">Série</a></p>
+  <h1>Kontrola sérií</h1>
+  <p class="muted">Návrhy podle názvu, kategorií, druhu a termínu ze všech sezón. Nic se nezmění, dokud to nezaškrtnete a nepotvrdíte. Celou úpravu pak jde jedním kliknutím vrátit na stránce Změny.</p>
+  {% if not (plan.joins or plan.groups or plan.alone or merges) %}
+    <div class="empty"><h2 style="margin-top:0">Všechno je zařazené</h2><p>Každá soutěž má svou sérii a žádné dvě série nevypadají jako stejná soutěž.</p></div>
+  {% endif %}
+  <form method="post" action="/series/check">
+    <input type="hidden" name="csrf" value="{{ csrf(request) }}">
+
+    {% if plan.joins %}
+    <h2>Patří do existující série <span class="count">{{ plan.joins|length }}</span></h2>
+    {% if sure %}<label class="inline"><input type="checkbox" data-checkall="join-sure"> Vybrat všechny jasné shody ({{ sure|length }})</label>{% endif %}
+    <table class="list kinds"><thead><tr><th style="width:36px"></th><th>Soutěž</th><th>Série</th><th>Shoda</th></tr></thead><tbody>
+    {% for j in sure + open %}
+      <tr style="--k:{{ kind_color(j.event.kind) }}"><td><input type="checkbox" name="join" value="{{ j.event.id }}:{{ j.series_id }}" {% if j.sure %}data-group="join-sure"{% endif %} aria-label="Zařadit {{ j.event.name }}"></td>
+        <td>{{ event_line(j.event) }}</td><td><a href="/series/{{ j.series_id }}">{{ series[j.series_id].name }}</a> <span class="muted num">{{ occurrences(j.series_id) }}</span></td>
+        <td style="white-space:nowrap">{% if j.sure %}jasná{% else %}<span class="tag warn" style="margin:0">nejistá</span>{% endif %} <span class="muted num">{{ (j.score * 100)|round|int }} %</span></td></tr>
+    {% endfor %}</tbody></table>
+    {% endif %}
+
+    {% if plan.groups %}
+    <h2>Vypadá to na novou sérii <span class="count">{{ plan.groups|length }}</span></h2>
+    {% if plan.groups|selectattr('sure')|list|length %}<label class="inline"><input type="checkbox" data-checkall="group-sure"> Vybrat všechny jasné shody ({{ plan.groups|selectattr('sure')|list|length }})</label>{% endif %}
+    <table class="list kinds"><thead><tr><th style="width:36px"></th><th>Soutěže, které k sobě patří</th><th>Druh</th><th>Shoda</th></tr></thead><tbody>
+    {% for g in plan.groups|sort(attribute='sure', reverse=True) %}
+      <tr style="--k:{{ kind_color(g.events[-1].kind) }}"><td><input type="checkbox" name="group" value="{{ g.events|map(attribute='id')|join(',') }}" {% if g.sure %}data-group="group-sure"{% endif %} aria-label="Vytvořit sérii {{ g.events[-1].name }}"></td>
+        <td>{% for e in g.events %}<div>{{ event_line(e) }}</div>{% endfor %}</td><td>{{ kind_badge(g.events[-1].kind) }}</td>
+        <td>{% if g.sure %}jasná{% else %}<span class="tag warn" style="margin:0">nejistá</span>{% endif %}</td></tr>
+    {% endfor %}</tbody></table>
+    {% endif %}
+
+    {% if merges %}
+    <h2>Dvě série, které vypadají stejně <span class="count">{{ merges|length }}</span></h2>
+    {% if merges|selectattr(3)|list|length %}<label class="inline"><input type="checkbox" data-checkall="merge-sure"> Vybrat všechny jasné shody ({{ merges|selectattr(3)|list|length }})</label>{% endif %}
+    <table class="list kinds"><thead><tr><th style="width:36px"></th><th>Zůstane</th><th>Sloučí se do ní</th><th>Shoda</th></tr></thead><tbody>
+    {% for keep, drop, sc, ok in merges %}
+      <tr style="--k:{{ kind_color(series[keep].kind) }}"><td><input type="checkbox" name="merge" value="{{ keep }}:{{ drop }}" {% if ok %}data-group="merge-sure"{% endif %} aria-label="Sloučit {{ series[drop].name }} do {{ series[keep].name }}"></td>
+        {% for i in (keep, drop) %}<td><a href="/series/{{ i }}">{{ series[i].name }}</a> <span class="muted">{{ series[i].cats|join(', ') }}</span><div class="muted num">{{ occurrences(i) }}</div></td>{% endfor %}
+        <td style="white-space:nowrap">{% if ok %}jasná{% else %}<span class="tag warn" style="margin:0">nejistá</span>{% endif %} <span class="muted num">{{ (sc * 100)|round|int }} %</span></td></tr>
+    {% endfor %}</tbody></table>
+    {% endif %}
+
+    {% if plan.alone %}
+    <h2>Bez série a bez návrhu <span class="count">{{ plan.alone|length }}</span></h2>
+    <p class="field-hint">Nic podobného v jiných sezónách není. Jednorázové akce tu můžou zůstat, sérii dostanou samy při převzetí do další sezóny.</p>
+    <table class="list kinds"><thead><tr><th>Soutěž</th><th>Druh</th><th>Zařadit</th></tr></thead><tbody>
+    {% for e in plan.alone %}
+      <tr style="--k:{{ kind_color(e.kind) }}"><td>{{ event_line(e) }}</td><td>{{ kind_badge(e.kind) }}</td>
+        <td><select name="to_{{ e.id }}" aria-label="Zařadit {{ e.name }}" style="max-width:320px"><option value="">nechat bez série</option><option value="new">vytvořit novou sérii</option>
+          {% for s in series.values() if s.kind == e.kind %}<option value="{{ s.id }}">{{ s.name }} ({{ s.cats|join(', ') }})</option>{% endfor %}</select></td></tr>
+    {% endfor %}</tbody></table>
+    {% endif %}
+
+    {% if plan.joins or plan.groups or plan.alone or merges %}<div class="stickybar"><button type="submit">Provést vybrané</button><a class="btn ghost" href="/series">Zpět</a></div>{% endif %}
+  </form>
+  {% if single %}
+  <details class="panel" style="margin-top:28px"><summary>Série s jedinou soutěží <span class="count">{{ single|length }}</span></summary>
+    <div class="body"><p class="field-hint" style="margin-top:10px">Zatím k nim nic nesedí. Patří-li k jiné sérii, slučte je na stránce <a href="/series">Série</a>.</p>
+    <ul class="plain">{% for r in single %}<li>{{ kind_badge(r.kind) }} <a href="/series/{{ r.id }}">{{ r.name }}</a> <span class="muted">{{ r.cats|join(', ') }}</span> <span class="num muted">{{ occurrences(r.id) }}</span></li>{% endfor %}</ul></div></details>
+  {% endif %}
+</main>
+{% endblock %}

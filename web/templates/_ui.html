@@ -1,0 +1,32 @@
+{# Shared pieces. Import "with context": kind_label / kind_color come from the page. #}
+{% macro kind(k) %}<span class="kind" style="--k:{{ kind_color(k) }}">{{ kind_label(k) }}</span>{% endmacro %}
+
+{% macro cats(list) %}<div class="chips">{% for c in list %}<span class="chip">{{ c }}</span>{% endfor %}</div>{% endmacro %}
+
+{# Filter by type: `url` is the address without the kind, ending in ? or & #}
+{% macro kindbar(counts, current, url) %}
+{% if counts %}<nav class="kindbar" aria-label="Druh soutěže">
+  <a href="{{ url }}" {% if not current %}aria-current="true"{% endif %}>Všechny druhy <b>{{ counts.values()|sum }}</b></a>
+  {% for k, n in counts.items() %}<a href="{{ url }}kind={{ k|urlencode }}" style="--k:{{ kind_color(k) }}" {% if k == current %}aria-current="true"{% endif %}><i class="ksw"></i>{{ kind_label(k) }} <b>{{ n }}</b></a>{% endfor %}
+</nav>{% endif %}
+{% endmacro %}
+
+{# Header row of a collapsible <tbody class="grp">. `check` = name of the checkbox group it selects #}
+{% macro grouphead(label, n, span, color=None, check=None, checked=False) %}
+<tr class="grouphead" {% if color %}style="--k:{{ color }}"{% endif %}>
+  {% if check %}<td><input type="checkbox" data-checkall="{{ check }}" {% if checked %}checked{% endif %} aria-label="Vybrat skupinu {{ label }}"></td>{% endif %}
+  <td colspan="{{ span }}"><button type="button" class="grpbtn" aria-expanded="true">{% if color %}<i class="ksw"></i>{% endif %}{{ label }} <span class="muted">({{ n }})</span></button></td></tr>
+{% endmacro %}
+
+{% macro foldall() %}<span class="foldall"><button type="button" class="link" data-fold="close">Sbalit vše</button> <button type="button" class="link" data-fold="open">Rozbalit vše</button></span>{% endmacro %}
+
+{# What changed against the previous saved version #}
+{% macro changes(c) %}
+{% if not c %}<span class="muted">první verze</span>
+{% elif c.lines is none %}<span class="muted">verze {{ c.against }} nemá uložený seznam soutěží, není s čím porovnat</span>
+{% elif not c.lines %}<span class="muted">beze změn proti {{ c.against }}</span>
+{% else %}<details class="chg"><summary>proti {{ c.against }}: {{ [('přesunuto ' ~ c.moved) if c.moved else '', ('přidáno ' ~ c.added) if c.added else '', ('odebráno ' ~ c.removed) if c.removed else '', ('upraveno ' ~ c.changed) if c.changed else '']|select|join(', ') or 'jiné zobrazení' }}</summary>
+  <ul class="plain">{% for l in c.lines %}<li>{{ l }}</li>{% endfor %}</ul></details>{% endif %}
+{% endmacro %}
+
+{% macro event_line(e) %}<b>{{ e.name }}</b> <span class="num">{{ e.date|cz if e.date else 'bez termínu ' ~ (e.season or '') }}</span> <span class="muted">{{ e.cats|join(', ') }}</span>{% endmacro %}

@@ -3,6 +3,7 @@
 {% block main %}
 <main class="page">
   <div class="row" style="justify-content:space-between;align-items:center"><h1>Importy</h1>{% if is_admin %}<a class="btn" href="/imports/new">Nový import</a>{% endif %}</div>
+  <p>Ukázkové soubory: {% for k, n in cals.items() %}<a href="/imports/sample/{{ k }}.yaml" download>{{ n }}</a>{% if not loop.last %}, {% endif %}{% endfor %}. Jsou okomentované a jdou rovnou naimportovat.</p>
   <p class="muted">Načtení soutěží ze souborů YAML starého generátoru. Každý import ukládá hlášení o tom, co se našlo.</p>
   {% if rows %}
   <table class="list">

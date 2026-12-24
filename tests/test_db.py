@@ -7,7 +7,7 @@ from core.presets import load_all
 from core.layout import build_grid
 from core.importer import import_season
 from core.bundled import SRC26, ALIASES_2026
-from db import repo, session as dbs
+from db import imports, repo, session as dbs
 from tests.helpers import grid_body
 
 
@@ -35,7 +35,7 @@ def test_events_survive_the_database_exactly(db):
     specs = load_all()
     res = import_season(2026, SRC26, specs, aliases=ALIASES_2026)
     with dbs.session_scope() as s:
-        repo.save_import(s, res, created_by="t", options={}, replace=False)
+        imports.save_import(s, res, created_by="t", options={}, replace=False)
     with dbs.session_scope() as s:
         loaded = repo.load_events(s, 2026)
         specs_db = repo.load_specs(s)
@@ -50,9 +50,9 @@ def test_replace_season_deletes_old_events_and_placements(db):
     specs = load_all()
     res = import_season(2026, SRC26, specs)
     with dbs.session_scope() as s:
-        repo.save_import(s, res, created_by="t", options={}, replace=False)
+        imports.save_import(s, res, created_by="t", options={}, replace=False)
         n1 = repo.count_events(s, 2026)
-        imp = repo.save_import(s, res, created_by="t", options={}, replace=True)
+        imp = imports.save_import(s, res, created_by="t", options={}, replace=True)
         assert imp.replaced_events == n1 and repo.count_events(s, 2026) == n1
         assert s.execute(sa.text("select count(*) from placements p left join events e on e.id=p.event_id where e.id is null")).scalar() == 0
 

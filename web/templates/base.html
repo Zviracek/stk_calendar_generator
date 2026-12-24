@@ -1,4 +1,3 @@
-{%- set accents = {'ksju':'#e46c0a','csju':'#92d050','jcpl':'#ffc000'} -%}
 <!doctype html>
 <html lang="cs">
 <head>
@@ -10,7 +9,7 @@
 <link rel="stylesheet" href="/static/app.css">
 <script src="/static/app.js" defer></script>
 </head>
-<body{% if cal is defined and cal in accents %} style="--obi:{{ accents[cal] }};--accent:{{ accents[cal] }}"{% endif %}>
+<body{% if accent %} style="--obi:{{ accent }};--accent:{{ accent }}"{% endif %}>
 {% if user %}
 <header class="bar">
   <a class="brand" href="/">Kalendář soutěží</a>
@@ -22,6 +21,7 @@
     <a href="/versions" {% if path.startswith('/versions') %}aria-current="page"{% endif %}>Verze</a>
     <a href="/imports" {% if path.startswith('/imports') %}aria-current="page"{% endif %}>Importy</a>
     <a href="/changes" {% if path.startswith('/changes') %}aria-current="page"{% endif %}>Změny</a>
+    {% if is_admin %}<a href="/settings" {% if path.startswith('/settings') %}aria-current="page"{% endif %}>Nastavení</a>{% endif %}
   </nav>
   <form method="post" action="/logout">
     <input type="hidden" name="csrf" value="{{ csrf(request) }}">

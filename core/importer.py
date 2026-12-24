@@ -23,8 +23,7 @@ from .model import (CONFIRMED, DOMESTIC, EUROPEAN, TENTATIVE, CalendarSpec, Even
                     ResolvedPart, default_part)
 from .layout import weekend_of
 
-PRIORITY = ("ksju", "csju", "jcpl")
-ORDER_OFFSET = {"ksju": 0, "csju": 10000, "jcpl": 20000}
+ORDER_STEP = 10000             # room for one calendar's records in the common order
 
 
 @dataclass
@@ -71,15 +70,23 @@ def parse_file(cal: str, path) -> list:
         raise ValueError(f"{label}: soubor není ve formátu 'competitions: ...' ({e.__class__.__name__})") from e
     path = label
     out, seq = [], 0
+    if not isinstance(data, dict):
+        raise ValueError(f"{path}: pod 'competitions:' chybí oddíly se soutěžemi.")
     for section, items in data.items():
+        if not isinstance(items or [], list):
+            raise ValueError(f"{path}: oddíl {section} není seznam soutěží (řádky musí začínat pomlčkou).")
         for rec in items or []:
-            if len(rec) == 5:
-                date, name, cats, origin, tags = rec; source = None
-            elif len(rec) == 6:
-                date, name, cats, origin, source, tags = rec
-            else:
-                raise ValueError(f"{path}: record with {len(rec)} fields: {rec}")
-            out.append(Raw(cal, seq, section, dt.date.fromisoformat(str(date)), name, tuple(cats or ()),
+            if not isinstance(rec, list) or len(rec) not in (5, 6):
+                raise ValueError(f"{path}: záznam v oddílu {section} musí mít 5 nebo 6 polí: {rec}")
+            date, name, cats, origin, tags = rec[:4] + rec[-1:]
+            source = rec[4] if len(rec) == 6 else None
+            try:
+                date = dt.date.fromisoformat(str(date))
+            except ValueError:
+                raise ValueError(f"{path}: „{name}“ má neplatné datum {date} (správně RRRR-MM-DD).") from None
+            if not isinstance(name, str) or not name.strip() or not isinstance(cats or [], list) or not isinstance(tags or [], list):
+                raise ValueError(f"{path}: záznam {rec} potřebuje název a seznamy kategorií a štítků v hranatých závorkách.")
+            out.append(Raw(cal, seq, section, date, name, tuple(cats or ()),
                            str(origin), None if source is None else str(source), tuple(tags or ())))
             seq += 1
     return out
@@ -93,10 +100,10 @@ def _jacc(a, b) -> float:
 @dataclass
 class Cluster:
     key: tuple
-    recs: dict = field(default_factory=dict)      # cal -> [Raw]
+    recs: dict = field(default_factory=dict)      # cal -> [Raw], in the order of the calendars (the first one decides name and kind)
 
     def all(self):
-        return [r for c in PRIORITY if c in self.recs for r in self.recs[c]]
+        return [r for rs in self.recs.values() for r in rs]
 
     def cats(self):
         out = []
@@ -210,10 +217,12 @@ class ImportResult:
 
 
 def import_season(year: int, sources: dict, specs: dict, first_id: int = 1, aliases: Optional[dict] = None, convert_dates: bool = True) -> ImportResult:
-    """sources: {'ksju': path, 'csju': path, 'jcpl': path} (any subset); specs: calendar specs.
+    """sources: {calendar key: path or open file} (any subset); specs: calendar specs, their order is the priority.
     aliases: confirmed same-event names, e.g. {"PO nadějí Prostějov": "Pohár nadějí Olomouc"} (applied before clustering)."""
     alias = {norm(k): norm(v) for k, v in (aliases or {}).items()}
-    cals = [c for c in PRIORITY if c in sources]
+    cals = [c for c in specs if c in sources]
+    known_kinds = {k for sp in specs.values() for k in sp.kind_rules}
+    unknown: dict = {}
     raws = {c: parse_file(c, sources[c]) for c in cals}
     report: dict = {"year": year, "files": {c: (v if isinstance(v, str) else getattr(v, "name", c)) for c, v in sources.items()}, "counts": {c: len(raws[c]) for c in cals}}
     converted, name_conf = [], []
@@ -248,10 +257,13 @@ def import_season(year: int, sources: dict, specs: dict, first_id: int = 1, alia
         prim = recs[0]
         kinds = {}
         for r in recs:
-            kinds[r.cal] = "PK" if r.origin == "NEP" else r.origin
-        kind = kinds.get("ksju") or kinds.get("csju") or kinds.get("jcpl")
+            kinds[r.cal] = "PK" if r.origin == "NEP" else _kind_of(r.origin, specs[r.cal], known_kinds)
+        kind = next(iter(kinds.values()))
         if "EJUCZ" in kinds.values() and kind == "EJU":
             kind = "EJUCZ"                               # more specific wins (EJU event held in CZ)
+        if kind not in known_kinds and kind not in unknown:
+            st = specs[prim.cal].style(kind)
+            unknown[kind] = dict(key=kind[:20], label=st.label if st else kind, color=st.bg.lower() if st else "#cccccc", example=prim.short())
         tags = []
         for r in recs:
             for t in r.tags:
@@ -260,7 +272,7 @@ def import_season(year: int, sources: dict, specs: dict, first_id: int = 1, alia
         tentative = any(r.origin == "NEP" or "?" in r.tags for r in recs)
         ev = Event(id=next(ids), name=prim.name, date=prim.date, cats=tuple(cl.cats()), kind=kind,
                    tags=tuple(tags), status=TENTATIVE if tentative else CONFIRMED,
-                   order=ORDER_OFFSET[prim.cal] + prim.seq, group=prim.section,
+                   order=cals.index(prim.cal) * ORDER_STEP + prim.seq, group=prim.section,
                    end=max((r.end for r in recs if r.end), default=None), legacy_name=prim.legacy_name,
                    show_date=any(r.show_date for r in recs))
         for c_, rs_ in cl.recs.items():
@@ -283,6 +295,8 @@ def import_season(year: int, sources: dict, specs: dict, first_id: int = 1, alia
             desired = []
             for r in cl.recs.get(c, []):
                 style = (rule.style if rule else None) if r.origin == "NEP" else r.origin
+                if spec.style(style) is None and style in spec.kind_rules:       # the file names the type, the calendar colours it by another key
+                    style = spec.kind_rules[style].style
                 level = r.level if spec.has_levels() else None
                 desired.append(ResolvedPart(r.cats, style, level, tuple(t for t in r.tags if t in rel), r.name))
             dflt = default_part(ev, spec)
@@ -325,7 +339,7 @@ def import_season(year: int, sources: dict, specs: dict, first_id: int = 1, alia
         sim = difflib.SequenceMatcher(None, a.key[0], b.key[0]).ratio()
         if j >= 0.5 and sim >= 0.5:
             ra, rb = a.all()[0], b.all()[0]
-            keep, drop = (ra, rb) if PRIORITY.index(ra.cal) <= PRIORITY.index(rb.cal) else (rb, ra)
+            keep, drop = (ra, rb) if cals.index(ra.cal) <= cals.index(rb.cal) else (rb, ra)
             possible.append(dict(a=ra.short() + f" ({ra.cal})", b=rb.short() + f" ({rb.cal})",
                                  name_similarity=round(sim, 2), cat_overlap=round(j, 2),
                                  alias={"from": drop.name, "to": keep.name}))
@@ -351,8 +365,15 @@ def import_season(year: int, sources: dict, specs: dict, first_id: int = 1, alia
         events=len(events), stale=stale_rep, merged_across_calendars=sum(1 for cl in clusters if len(cl.recs) > 1),
         day_conflicts=day_conf, category_differences=cat_diff, kind_conflicts=kind_conf,
         overrides=report_over, missing_in_calendar=missing_cal, possible_same=possible,
-        dates_converted=converted, date_name_conflicts=name_conf)
+        dates_converted=converted, date_name_conflicts=name_conf, unknown_kinds=list(unknown.values()))
     return ImportResult(year, events, report)
+
+
+def _kind_of(origin: str, spec: CalendarSpec, known: set) -> str:
+    """A file's origin is a type, or a colour of its calendar that stands for one."""
+    if origin in known:
+        return origin
+    return next((k for k, r in spec.kind_rules.items() if r.visible and r.style == origin), origin)
 
 
 def _same(desired: list, dflt: Optional[ResolvedPart]) -> bool:
@@ -374,6 +395,7 @@ def report_markdown(rep: dict) -> str:
         L.extend(fmt(i) for i in items) if items else L.append("_none_")
     sec("Stale records (wrong year, NOT imported)", rep["stale"],
         lambda s: f"- [{s['cal']}] {s['record']}" + (f"  -> maybe: {'; '.join(s['candidates'])}" if s["candidates"] else ""))
+    sec("Unknown competition types (created with the import)", rep.get("unknown_kinds") or [], lambda u: f"- {u['key']}: {u['example']}")
     sec("Date differs between calendars", rep["day_conflicts"],
         lambda d: f"- {d['event']}: {d['dates']}" + ("  (same weekend, same row)" if d["same_weekend"] else "  (DIFFERENT weekend!)"))
     sec("Categories differ between calendars", rep["category_differences"], lambda d: f"- {d['date']} {d['event']}: {d['cats']}")

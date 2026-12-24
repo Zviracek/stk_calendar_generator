@@ -44,7 +44,7 @@ def db(migrated):
     from db.models import User
     dbs.reset(migrated)
     with dbs.session_scope() as s:
-        s.execute(text("TRUNCATE users, calendars, series, change_log, events, placements, imports, import_drafts, calendar_versions RESTART IDENTITY CASCADE"))
+        s.execute(text("TRUNCATE users, calendars, event_kinds, series, change_log, events, placements, imports, import_drafts, calendar_versions RESTART IDENTITY CASCADE"))
         repo.seed_calendars(s)
         s.add(User(username="admin", password_hash=hash_password("admin-password-1"), is_admin=True))
         s.add(User(username="viewer", password_hash=hash_password("viewer-password-1"), is_admin=False))

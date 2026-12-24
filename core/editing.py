@@ -134,8 +134,8 @@ def moved_dates(ev: Event, new_saturday: dt.date) -> tuple:
     return start, end
 
 
-def default_kind(calendar_key: str, level: Optional[str] = None) -> str:
+def default_kind(spec: CalendarSpec, level: Optional[str] = None) -> str:
     """Kind preselected when you add an event by clicking an empty cell of this calendar."""
-    if calendar_key == "csju":
-        return "EJU" if level == "european" else "CSJU"
-    return {"ksju": "PK", "jcpl": "JCPL"}.get(calendar_key, "PK")
+    usual = {"csju": "EJU" if level == "european" else "CSJU", "ksju": "PK", "jcpl": "JCPL"}.get(spec.key)
+    shown = [k for k, r in spec.kind_rules.items() if r.visible and (level is None or r.level in (None, level))]
+    return usual if usual in shown or not shown else shown[0]

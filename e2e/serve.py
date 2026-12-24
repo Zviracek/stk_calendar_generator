@@ -10,7 +10,7 @@ os.environ.update(SECRET_KEY="e2e-secret-key-0123456789abcdef0123456789abcdef", 
 from alembic import command
 from alembic.config import Config
 command.upgrade(Config("alembic.ini"), "head")
-from db import repo, session as dbs
+from db import imports, repo, session as dbs
 from db.auth import hash_password
 from db.models import User
 from core.bundled import BUNDLED
@@ -20,7 +20,7 @@ with dbs.session_scope() as s:
     s.add(User(username="admin", password_hash=hash_password("admin-password-1"), is_admin=True))
     specs = repo.load_specs(s)
     for year, src, al in BUNDLED:
-        repo.save_import(s, import_season(year, src, specs, aliases=al), created_by="e2e", options={}, replace=False)
+        imports.save_import(s, import_season(year, src, specs, aliases=al), created_by="e2e", options={}, replace=False)
 from web.app import create_app
 print("READY", flush=True)
 uvicorn.run(create_app(), host="127.0.0.1", port=8780, log_level="warning")
