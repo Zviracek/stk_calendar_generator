@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Série{% endblock %}
+{% block main %}
+<main class="page" style="max-width:1240px">
+  <h1>Série</h1>
+  <p class="muted">Opakující se soutěže. Pravidlo určuje, jak se navrhne termín v příští sezóně. Soutěže, jejichž termíny určuje federace, mají výchozí pravidlo „vždy zadat ručně“.</p>
+  <form method="get" class="row" style="margin-bottom:14px">
+    <div><label for="q">Hledat</label><input id="q" name="q" value="{{ q }}"></div>
+    <div><label for="k">Druh</label><select id="k" name="kind" data-autosubmit><option value="">všechny</option>{% for k in kinds %}<option value="{{ k }}" {% if k == kind %}selected{% endif %}>{{ kind_label(k) }}</option>{% endfor %}</select></div>
+    <label class="inline"><input type="checkbox" name="inactive" value="1" {% if inactive %}checked{% endif %} data-autosubmit> i ukončené</label>
+    <button class="ghost" type="submit">Hledat</button>
+  </form>
+  <table class="list">
+    <thead><tr><th>Série</th><th>Termíny</th><th>Pravidlo</th></tr></thead>
+    <tbody>
+    {% for it in items %}{% set r = it.row %}
+      <tr>
+        <td style="min-width:200px"><b>{{ r.name }}</b>{% if not r.active %} <span class="tag">ukončená</span>{% endif %}<div class="muted" style="font-size:14px">{{ kind_label(r.kind) }}</div>
+          <div class="chips" style="margin-top:4px">{% for c in r.cats %}<span class="chip">{{ c }}</span>{% endfor %}</div></td>
+        <td class="num" style="min-width:210px">{% for y, evs in it.events.items()|sort(reverse=True) %}<div><span class="muted">{{ y }}:</span> {% for e in evs %}{% if e.date %}<a href="/events/{{ e.id }}">{{ e.date.day }}. {{ e.date.month }}.</a>{% else %}<a href="/events/{{ e.id }}">bez termínu</a>{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}</div>{% endfor %}</td>
+        <td>
+          {% if is_admin %}
+          <form method="post" action="/series/{{ r.id }}" class="row" style="align-items:center">
+            <input type="hidden" name="csrf" value="{{ csrf(request) }}"><input type="hidden" name="next" value="{{ request.url.path }}?{{ request.url.query }}">
+            <input type="hidden" name="name" value="{{ r.name }}">
+            <select name="rule" aria-label="Pravidlo">{% for k in RULES %}<option value="{{ k }}" {% if r.rule == k %}selected{% endif %}>{{ RULE_LABELS[k] }}</option>{% endfor %}</select>
+            <select name="anchor" aria-label="Navazuje na"><option value="">navazuje na…</option>{% for sid, nm in names.items() if sid != r.id %}<option value="{{ sid }}" {% if r.params.get('series_id') == sid %}selected{% endif %}>{{ nm }}</option>{% endfor %}</select>
+            <input name="extra_weeks" type="number" style="width:70px" value="{{ r.params.get('extra_weeks', 0) }}" aria-label="Posun v týdnech" title="Posun v týdnech (u pravidla „navazuje“)">
+            <input name="fix_month" type="number" min="1" max="12" placeholder="měs." style="width:64px" value="{{ r.params.get('month', '') }}" aria-label="Měsíc" title="Pevné datum: měsíc">
+            <input name="fix_day" type="number" min="1" max="31" placeholder="den" style="width:64px" value="{{ r.params.get('day', '') }}" aria-label="Den" title="Pevné datum: den">
+            <input name="nth" type="number" min="1" max="5" placeholder="n-tý" style="width:64px" value="{{ r.params.get('n', '') if r.rule == 'nth_weekday_of_month' else '' }}" aria-label="Pořadí dne v měsíci" title="n-tý den v týdnu v měsíci (prázdné = podle loňska)">
+            <label class="inline"><input type="checkbox" name="active" value="1" {% if r.active %}checked{% endif %}> koná se</label>
+            <button class="ghost" type="submit">Uložit</button>
+          </form>
+          {% else %}<span class="tag">{{ RULE_LABELS[r.rule] }}</span>{% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% if not items %}<div class="empty">Žádné série neodpovídají filtru.</div>{% endif %}
+</main>
+{% endblock %}

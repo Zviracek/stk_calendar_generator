@@ -1,0 +1,2 @@
+{ "name": "judo-calendar-e2e", "private": true, "description": "browser tests for the in-calendar editor",
+  "dependencies": { "puppeteer-core": "23.11.1" }, "optionalDependencies": { "@sparticuz/chromium": "131.0.1" } }

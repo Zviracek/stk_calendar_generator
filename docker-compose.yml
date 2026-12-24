@@ -1,0 +1,40 @@
+# Judo calendar: app + PostgreSQL. TLS / reverse proxy (your Caddy) is NOT part of this file.
+#   cp .env.example .env   (edit it)   ->   docker compose up -d --build
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-judo}
+      POSTGRES_USER: ${POSTGRES_USER:-judo}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    # no published ports: only the app can reach the database
+
+  app:
+    build: .
+    image: judo-calendar:${APP_VERSION:-latest}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-judo}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-judo}
+      SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY in .env}
+      BASE_URL: ${BASE_URL:-}
+      COOKIE_SECURE: ${COOKIE_SECURE:-auto}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+    ports:
+      # the reverse proxy on your other server connects here. Use the private/VPN IP of this host,
+      # or 0.0.0.0 with a firewall rule. Default: this machine only.
+      - "${APP_BIND:-127.0.0.1}:${APP_PORT:-8000}:8000"
+
+volumes:
+  pgdata:

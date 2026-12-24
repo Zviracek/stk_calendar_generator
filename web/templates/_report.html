@@ -1,0 +1,39 @@
+{% macro section(title, items, open=False, hint=None) %}
+<details class="panel" {% if open and items %}open{% endif %}>
+  <summary>{{ title }} <span class="count {% if open and items %}warn{% endif %}">{{ items|length }}</span></summary>
+  <div class="body">{% if hint %}<p class="field-hint" style="margin-top:10px">{{ hint }}</p>{% endif %}
+  {% if items %}<ul class="plain">{{ caller() }}</ul>{% else %}<p class="muted" style="margin-top:10px">Nic k hlášení.</p>{% endif %}</div>
+</details>
+{% endmacro %}
+
+{% call section('Záznamy se špatným rokem (neimportují se)', rep.stale, True, 'Soubor obsahuje data z jiného roku, než importujete. Zkopírované řádky ze starého roku je potřeba opravit ve zdrojovém souboru.') %}
+  {% for s in rep.stale %}<li><b>{{ cals.get(s.cal, s.cal) }}</b>: {{ s.record }}{% if s.candidates %}<div class="muted">Možná jde o: {{ s.candidates|join('; ') }}</div>{% endif %}</li>{% endfor %}
+{% endcall %}
+
+{% call section('Chybí v kalendáři, ale jiný soubor je má (skryto)', rep.missing_in_calendar.values()|map('list')|sum(start=[]), True, 'Soutěže, které by se podle jejich druhu v kalendáři zobrazily, ale jeho soubor je neobsahoval. Po importu je můžete zobrazit.') %}
+  {% for cal, lst in rep.missing_in_calendar.items() %}{% for x in lst %}<li><b>{{ cals.get(cal, cal) }}</b>: {{ x }}</li>{% endfor %}{% endfor %}
+{% endcall %}
+
+{% call section('Datum se mezi kalendáři liší', rep.day_conflicts, False, 'Ve stejném víkendu je to jen formalita: v kalendáři to skončí ve stejném řádku.') %}
+  {% for d in rep.day_conflicts %}<li>{{ d.event }}: {% for c, v in d.dates.items() %}{{ cals.get(c, c) }} {{ v }}{% if not loop.last %}, {% endif %}{% endfor %} <span class="muted">{{ 'stejný víkend' if d.same_weekend else 'RŮZNÉ víkendy' }}</span></li>{% endfor %}
+{% endcall %}
+
+{% call section('Kategorie se mezi kalendáři liší', rep.category_differences) %}
+  {% for d in rep.category_differences %}<li>{{ d.date }} {{ d.event }}: {% for c, v in d.cats.items() %}{{ cals.get(c, c) }} ({{ v|join(', ') }}){% if not loop.last %}; {% endif %}{% endfor %}</li>{% endfor %}
+{% endcall %}
+
+{% call section('Barva nebo druh se mezi kalendáři liší', rep.kind_conflicts) %}
+  {% for d in rep.kind_conflicts %}<li>{{ d.date }} {{ d.event }}: {% for c, v in d.origins.items() %}{{ cals.get(c, c) }} {{ v|join('/') }}{% if not loop.last %}, {% endif %}{% endfor %} → druh {{ d.chosen_kind }}</li>{% endfor %}
+{% endcall %}
+
+{% call section('Datum přesunuté z názvu do skutečného data', rep.dates_converted, False, 'Datum se nově tiskne v rohu buňky na každém víkendu, kterého se akce týká.') %}
+  {% for s in rep.dates_converted %}<li>{{ s.was }} → <b>{{ s.name }}</b> {{ s.start }}{% if s.end %} až {{ s.end }}{% endif %}</li>{% endfor %}
+{% endcall %}
+
+{% call section('Datum v názvu se liší od datumu v poli (platí název)', rep.date_name_conflicts, True) %}
+  {% for s in rep.date_name_conflicts %}<li>{{ s.name }}: název říká {{ s.date_in_name }}, pole říká {{ s.date_field }}</li>{% endfor %}
+{% endcall %}
+
+{% call section('Vlastní nastavení pro jednotlivé kalendáře', rep.overrides, False, 'Kde se soubor kalendáře liší od výchozího pravidla pro druh soutěže, uloží se vlastní nastavení.') %}
+  {% for o in rep.overrides %}<li>{{ cals.get(o.cal, o.cal) }}: {{ o.date }} {{ o.event }} <span class="muted">({{ 'skryto' if o.what == 'hidden' else o.detail }})</span></li>{% endfor %}
+{% endcall %}

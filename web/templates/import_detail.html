@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Import {{ imp.year }}{% endblock %}
+{% block main %}
+<main class="page">
+  <p><a href="/imports">Importy</a></p>
+  <h1>Import roku {{ imp.year }}</h1>
+  <p class="muted">{{ imp.created_at|dt }}, {{ imp.created_by }}. {{ imp.events_created }} soutěží{% if imp.replaced_events %}, nahrazeno {{ imp.replaced_events }}{% endif %}.
+    <a href="/imports/{{ imp.id }}/report.md">Stáhnout hlášení (Markdown)</a></p>
+  <p>{% for k, n in cals.items() %}<a class="btn ghost" href="/c/{{ k }}/{{ imp.year }}">{{ n }} {{ imp.year }}</a> {% endfor %}</p>
+  {% set rep = rep %}
+  {% include "_report.html" %}
+</main>
+{% endblock %}

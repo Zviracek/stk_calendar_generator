@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Kontrola převzetí {{ pl.src }} → {{ pl.dst }}{% endblock %}
+{% block main %}
+<main class="page" style="max-width:1100px">
+  <h1>Kontrola převzetí {{ pl.src }} → {{ pl.dst }}</h1>
+  <p class="muted">Vznikne {{ rows|length }} soutěží: {{ dated }} s termínem ({{ 'nepotvrzených' if pl.status == 'tentative' else 'potvrzených' }}) a {{ unsched }} bez termínu.{% if retired %} Ukončené série: {{ retired|join(', ') }}.{% endif %} Zatím se nic neuložilo.</p>
+  {% if clash %}<div class="error" role="alert" style="max-width:none">V roce {{ pl.dst }} už existuje soutěž se stejným názvem a datem: {{ clash|join(', ') }}. Vzniknou duplicity.</div>{% endif %}
+
+  <h2>Co bude v kalendářích</h2>
+  <table class="list" style="max-width:640px">
+    <thead><tr><th>Kalendář</th><th class="r">Soutěží</th><th class="r">Upozornění</th><th class="r">Bez termínu (poznámka)</th></tr></thead>
+    <tbody>{% for s in summary %}<tr><td>{{ s.name }}</td><td class="r num">{{ s.events }}</td><td class="r num">{{ s.warn }}</td><td class="r num">{{ s.pending }}</td></tr>{% endfor %}</tbody>
+  </table>
+
+  <h2>Soutěže, které vzniknou</h2>
+  <table class="list">
+    <thead><tr><th>Soutěž</th><th>Loni</th><th>Letos</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr><td>{{ r.n.name }}</td><td class="num muted" style="white-space:nowrap">{{ r.src.date|czwd }}</td>
+        <td class="num" style="white-space:nowrap">{% if r.n.date %}{{ r.n.date|czwd }}{% if r.n.end %} – {{ r.n.end|cz }}{% endif %}{% else %}<span class="tag">bez termínu</span>{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+
+  <form method="post" action="/rollover/draft/{{ did }}/commit" class="stickybar">
+    <input type="hidden" name="csrf" value="{{ csrf(request) }}">
+    <button type="submit">Převzít {{ rows|length }} soutěží</button>
+    <a class="btn ghost" href="/rollover?src={{ pl.src }}&dst={{ pl.dst }}">Zpět na výběr</a>
+    <span class="muted">Celé převzetí půjde jedním kliknutím vrátit na stránce Změny.</span>
+  </form>
+</main>
+{% endblock %}

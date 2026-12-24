@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Přehled{% endblock %}
+{% block main %}
+<main class="page">
+  <h1>Přehled sezón</h1>
+  {% if seasons %}
+  <table class="list">
+    <thead><tr><th>Rok</th><th class="r">Soutěží</th><th class="r">Nepotvrzených</th><th class="r">Bez termínu</th><th>Kalendáře</th><th></th></tr></thead>
+    <tbody>
+    {% for s in seasons %}
+      <tr>
+        <td class="num"><a href="/events?year={{ s.year }}"><b>{{ s.year }}</b></a></td>
+        <td class="r num">{{ s.events }}</td>
+        <td class="r num">{{ s.tentative }}</td>
+        <td class="r num">{% if s.unscheduled %}<a href="/plan?year={{ s.year }}"><b>{{ s.unscheduled }}</b></a>{% else %}0{% endif %}</td>
+        <td>{% for k, n in cals.items() %}<a href="/c/{{ k }}/{{ s.year }}">{{ n }}</a>{% if not loop.last %}&nbsp;&nbsp; {% endif %}{% endfor %}</td>
+        <td class="r" style="white-space:nowrap">{% if is_admin %}<a href="/rollover?src={{ s.year }}&dst={{ s.year + 1 }}">Převzít do {{ s.year + 1 }}</a>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="empty">
+    <h2 style="margin-top:0">Zatím tu nejsou žádné soutěže</h2>
+    <p>Nahrajte soubory YAML ze starého generátoru, nebo načtěte přiložená data z roku 2025 a 2026.</p>
+    {% if is_admin %}
+    <div class="row">
+      <a class="btn" href="/imports/new">Importovat soubory</a>
+      <form method="post" action="/imports/bundled"><input type="hidden" name="csrf" value="{{ csrf(request) }}"><button class="ghost" type="submit">Načíst přiložená data 2025 a 2026</button></form>
+    </div>
+    {% else %}<p class="muted">Import může provést jen správce.</p>{% endif %}
+  </div>
+  {% endif %}
+
+  {% if versions %}
+  <h2>Poslední uložené verze</h2>
+  <table class="list">
+    <tbody>
+    {% for v in versions %}
+      <tr>
+        <td><a href="/c/{{ v.calendar_key }}/{{ v.year }}">{{ cals.get(v.calendar_key, v.calendar_key) }} {{ v.year }}</a> &nbsp;<b>{{ v.label }}</b></td>
+        <td class="muted">{{ v.date_str }}</td>
+        <td class="r"><a href="/versions/{{ v.id }}.pdf">PDF</a></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</main>
+{% endblock %}

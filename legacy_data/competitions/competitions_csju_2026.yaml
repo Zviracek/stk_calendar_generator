@@ -1,0 +1,43 @@
+competitions:
+  # Soutěže ve formátu:
+  # [datum(YYYY-MM-DD), název, [kategorie], typ, EJU/CSJU, [tagy(body, open)]]
+  eju_CZ:
+    - ['2026-03-28', 'EC Teplice', ['MU18', 'WU18'], 'EJUCZ', EJU, []]
+    - ['2025-07-05', 'EC Prague', ['MU21', 'WU21'], 'EJUCZ', EJU, []]
+    - ['2025-09-27', 'EC Prague', ['M', 'W'], 'EJUCZ', EJU, [Open]]
+
+  csju_comps:
+    - ['2026-01-25', 'PO nadějí Prostějov', ['M', 'W', 'MU18', 'WU18'], 'CSJU', 'CSJU', []]
+    - ['2026-02-07', 'ČP Praha', ['M', 'W',], 'CSJU', 'CSJU', []]
+    - ['2026-09-06', 'ČP Brno', ['M', 'W', 'MU14', 'WU14', 'MU16', 'WU16', 'MU18', 'WU18', 'WU21', 'MU21'], 'CSJU', 'CSJU', ['Body']]
+    - ['2026-03-21', 'ČP Ostrava', ['MU14', 'WU14', 'MU16', 'WU16', 'MU18', 'WU18', 'M', 'W'], 'CSJU', 'CSJU', ['Body']]
+    - ['2026-05-23', 'ČP Jablonec', ['M', 'W', 'MU18', 'WU18', 'MU16', 'WU16', 'WU21', 'MU21'], 'CSJU', 'CSJU', []]
+    - ['2026-05-02', 'ČP Nový Bydžov', ['M', 'W', 'MU21', 'WU21', 'MU16', 'WU16', 'WU18', 'MU18'], 'CSJU', 'CSJU', []]
+
+  mcr_comps:
+    - ['2026-02-28', 'MČR', ['MU18', 'WU18'], 'MCR', 'CSJU', []]
+    - ['2026-11-28', 'MČR Veteránů', ['M'], 'MCR', 'CSJU', []]
+    - ['2026-06-06', 'MČR', ['M', 'W'], 'MCR', 'CSJU', []]
+    - ['2026-10-31', 'MČR U21', ['MU21', 'WU21'], 'MCR', 'CSJU', []]
+    - ['2025-10-18', 'MČR', ['MU21', 'WU21'], 'MCR', 'CSJU', []]
+    - ['2026-10-24', 'MČR dr. WU18', ['WU18'], 'MCR', 'CSJU', []]
+    - ['2026-10-24', 'MČR dr. mix U16', ['MU16', 'WU16'], 'MCR', 'CSJU', []]
+    - ['2026-10-24', 'PČR dr. U14', ['MU14', 'WU14'], 'MCR', 'CSJU', []]
+    - ['2026-11-14', 'MČR', ['MU16', 'WU16'], 'MCR', 'CSJU', []]
+    - ['2026-11-14', 'PČR', ['MU14', 'WU14'], 'MCR', 'CSJU', []]
+    - ['2026-11-21', 'MČR dr. žen Brno', ['W'], 'MCR', 'CSJU', []]
+
+  dl_comps:
+    - ['2026-02-21', 'Kvalifikace I. L', ['M'], 'DL', 'CSJU', []]
+    - ['2026-01-31', 'Kvalifikace DL', ['MU18'], 'DL', 'CSJU', []]
+    - ['2026-03-07', 'DL 1. kolo', ['MU18'], 'DL', 'CSJU', []]
+    - ['2026-04-11', 'DL 2. kolo', ['MU18'], 'DL', 'CSJU', []]
+    - ['2026-09-19', 'DL 3. kolo', ['MU18'], 'DL', 'CSJU', []]
+    - ['2026-11-21', 'DL 4. kolo', ['MU18'], 'DL', 'CSJU', []]
+    - ['2026-05-09', 'I. L 1. kolo', ['M'], 'DL', 'CSJU', []]
+    - ['2026-06-13', 'I. L 2. kolo', ['M'], 'DL', 'CSJU', []]
+    - ['2026-09-12', 'I. L 3. kolo', ['M'], 'DL', 'CSJU', []]
+    - ['2026-05-09', 'EXL 1. kolo', ['M'], 'DL', 'CSJU', []]
+    - ['2026-06-13', 'EXL 2. kolo', ['M'], 'DL', 'CSJU', []]
+    - ['2026-11-21', 'Finále EXL', ['M'], 'MCR', 'CSJU', []]
+    - ['2026-11-21', 'Finále DL', ['MU18'], 'MCR', 'CSJU', []]
